@@ -4,9 +4,12 @@ name: Qafila sites PC
 
 on:
   workflow_dispatch:
+    inputs:
+      only: { description: "Sites à tester (noms séparés par des virgules)", required: false, default: "" }
+      deep: { description: "Analyse détaillée", required: false, default: "" }
   push:
     branches: [main]
-    paths: [".github/workflows/sites.yml", "desktop/test/sites-e2e.mjs", "desktop/main/**", "shared/consent-unlock.js"]
+    paths: [".github/workflows/sites.yml", "desktop/test/sites-e2e.mjs", "desktop/test/sites-focus.txt", "desktop/main/**", "shared/consent-unlock.js"]
 
 concurrency:
   group: qafila-sites-pc
@@ -27,7 +30,13 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - name: Sites réels
-        run: node test/sites-e2e.mjs
+        shell: bash
+        # test/sites-focus.txt (facultatif) : « noms,séparés deep » pour n'analyser en détail que quelques sites.
+        run: |
+          F=$(cat test/sites-focus.txt 2>/dev/null || true)
+          export SITES_ONLY="${{ github.event.inputs.only }}"; export SITES_DEEP="${{ github.event.inputs.deep }}"
+          if [ -z "$SITES_ONLY" ] && [ -n "$F" ]; then export SITES_ONLY="${F%% *}"; [ "${F#* }" = "deep" ] && export SITES_DEEP=1; fi
+          node test/sites-e2e.mjs
         timeout-minutes: 30
       - uses: actions/upload-artifact@v4
         if: always()

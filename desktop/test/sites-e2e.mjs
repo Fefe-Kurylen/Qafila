@@ -75,6 +75,8 @@ const SITES = [
   ['16personalities', 'https://www.16personalities.com/fr/test-de-personnalite'],
 ];
 
+const only = (process.env.SITES_ONLY || '').split(',').filter(Boolean);
+const DEEP = !!process.env.SITES_DEEP;
 const report = [];
 try {
   let list = [];
@@ -113,6 +115,7 @@ try {
   })()`;
 
   for (const [name, url] of SITES) {
+    if (only.length && !only.includes(name)) continue;
     const r = { name, url };
     try {
       await chrome.ev(`window.qafila.tabs.navigate(${JSON.stringify(url)})`);
@@ -122,6 +125,22 @@ try {
       if (!t) throw new Error('page introuvable');
       const p = await connect(t.webSocketDebuggerUrl);
       Object.assign(r, await p.ev(measure));
+      if (DEEP) {
+        // Analyse détaillée : identité vue par le site, début du texte, éléments du corps, erreurs JavaScript (après rechargement).
+        r.deep = await p.ev(`(() => { const t = document.body ? document.body.innerText : ''; const m = t.search(/(navigateur|browser).{0,40}(n'est peut-être pas sécurisé|may not be secure|not supported|non compatible|pas compatible|unsupported)/i);
+          return { ua: navigator.userAgent, brands: navigator.userAgentData && navigator.userAgentData.brands, webdriver: navigator.webdriver, chrome: typeof window.chrome,
+            head: t.slice(0, 600), match: m >= 0 ? t.slice(Math.max(0, m - 300), m + 300) : '',
+            body: [...(document.body ? document.body.children : [])].slice(0, 25).map((e) => { const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return e.tagName + '#' + e.id + '.' + String(e.className).slice(0, 40) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height) + ' ' + cs.display + '/' + cs.visibility + '/' + cs.opacity; }),
+            htmlClass: document.documentElement.className, bodyClass: document.body && document.body.className }; })()`);
+        const errs = [];
+        p.ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 300) || d.params.exceptionDetails.text);
+          if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errs.push('console: ' + JSON.stringify(d.params.args.map((a) => a.value ?? a.description)).slice(0, 300));
+          if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errs.push('log: ' + d.params.entry.text.slice(0, 200) + ' ' + (d.params.entry.url || '')); });
+        await p.send('Runtime.enable'); await p.send('Log.enable'); await p.send('Page.reload', {}); await sleep(12000);
+        r.deep.errors = errs.slice(0, 40);
+        r.deep.after = await p.ev(measure);
+        console.log(JSON.stringify(r.deep, null, 1));
+      }
       const shot = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 60 });
       if (shot.result?.data) fs.writeFileSync(path.join(outDir, `${name}.jpg`), Buffer.from(shot.result.data, 'base64'));
       if (name === 'youtube') {
