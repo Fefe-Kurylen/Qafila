@@ -1,0 +1,82 @@
+# Qafila iPhone : diagnostic d'affichage sur un vrai simulateur (recherche Google avec clavier,
+# sites courants, envoi de formulaire). Captures dans l'artefact ios-diagnostic.
+name: Qafila diagnostic iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-diagnostic.yml"]
+
+concurrency:
+  group: qafila-ios-diagnostic
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios-browser
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode le plus récent
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+      - name: Générer le projet
+        run: brew install xcodegen && xcodegen generate
+      - name: Simulateur (clavier logiciel, comme sur un vrai iPhone)
+        id: sim
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          c = sorted((rt, x["udid"]) for rt, l in d.items() if "iOS" in rt for x in l if "Pro Max" in x["name"])
+          print(c[-1][1])')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Compiler
+        run: |
+          set -o pipefail
+          xcodebuild -project QafilaBrowser.xcodeproj -scheme QafilaBrowser \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -3
+      - name: Captures
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          B=fr.qafila.QafilaBrowser
+          OUT=diag; mkdir -p "$OUT"
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/QafilaBrowser.app
+          start() { xcrun simctl terminate "$UDID" "$B" 2>/dev/null || true; xcrun simctl launch "$UDID" "$B" -AppleLanguages "(fr)" -AppleLocale fr_FR "$@"; }
+          snap() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" >/dev/null; }
+          # 1. Recherche Google depuis la page de démarrage (saisie d'adresse + clavier, puis résultats)
+          start -QafilaSearch "boulangerie arles"
+          sleep 5; snap search-1-saisie
+          sleep 4; snap search-2-envoi
+          sleep 4; snap search-3-resultats
+          sleep 8; snap search-4-resultats-20s
+          # 2. Sites courants
+          for s in "google|https://www.google.com/search?q=meteo+arles" "lemonde|https://www.lemonde.fr" "leboncoin|https://www.leboncoin.fr" \
+                   "doctolib|https://www.doctolib.fr" "ameli|https://www.ameli.fr" "servicepublic|https://www.service-public.fr" \
+                   "amazon|https://www.amazon.fr" "laposte|https://www.laposte.fr" "sncf|https://www.sncf-connect.com" \
+                   "youtube|https://m.youtube.com" "marmiton|https://www.marmiton.org" "orange|https://www.orange.fr"; do
+            start -QafilaURL "${s#*|}"; sleep 16; snap "site-${s%%|*}"
+          done
+          # 3. Questionnaires : formulaire envoyé (POST) puis page de réponse
+          start -QafilaURL "https://httpbin.org/forms/post" \
+            -QafilaJS "document.querySelector('input[name=custname]').value='Felix';document.querySelector('input[name=size][value=medium]').checked=true;document.querySelector('form').submit()"
+          sleep 6; snap form-1-avant; sleep 8; snap form-2-apres
+          start -QafilaURL "http://httpbin.org/forms/post" \
+            -QafilaJS "document.querySelector('input[name=custname]').value='Felix';document.querySelector('form').submit()"
+          sleep 6; snap form-http-1-avant; sleep 8; snap form-http-2-apres
+          start -QafilaURL "https://www.16personalities.com/fr/test-de-personnalite"; sleep 16; snap quest-16p
+          xcrun simctl io "$UDID" screenshot /dev/null >/dev/null 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-diagnostic
+          path: ios-browser/diag/*.png

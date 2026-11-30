@@ -340,6 +340,23 @@ final class BrowserStore: ObservableObject {
     // MARK: Mode démo (captures d'écran des stores) : lancer avec -QafilaDemo page|start|menu|tabs|grid|editor|gallery|settings|appearance|address
     private func applyDemoIfRequested() {
         let args = ProcessInfo.processInfo.arguments
+        // Diagnostic (CI) : -QafilaURL <adresse> ouvre une seule page ; -QafilaJS <script> l'exécute 9 s plus tard
+        // (ex. remplir et envoyer un formulaire) ; -QafilaSearch <texte> part de la page de démarrage, ouvre la saisie
+        // d'adresse (clavier) puis lance la recherche comme un vrai utilisateur.
+        func arg(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+        if let raw = arg("-QafilaURL") ?? (arg("-QafilaSearch") != nil ? "" : nil) {
+            settings = Settings()
+            let tab = BrowserTab(url: raw.isEmpty ? nil : URL(string: raw))
+            tabs = [tab]; selectedTabID = tab.id
+            if let q = arg("-QafilaSearch") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.isEditingAddress = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.navigate(q) }
+            }
+            if let js = arg("-QafilaJS") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in self?.tabManager.evaluate(js, in: tab.id) }
+            }
+            return
+        }
         guard let i = args.firstIndex(of: "-QafilaDemo"), i + 1 < args.count else { return }
         var screen = args[i + 1]
         let forceDark = screen.hasSuffix("-dark")

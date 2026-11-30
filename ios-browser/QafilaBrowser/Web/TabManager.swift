@@ -305,6 +305,9 @@ final class TabManager: NSObject, ObservableObject {
         for other in views.keys where other != id { discard(other) }
     }
 
+    /// Exécute un script dans la page d'un onglet (diagnostic -QafilaJS).
+    func evaluate(_ js: String, in id: UUID) { webView(for: id).evaluateJavaScript(js) }
+
     func findInPage(_ id: UUID) {
         webView(for: id).findInteraction?.presentFindNavigator(showingReplace: false)
     }
