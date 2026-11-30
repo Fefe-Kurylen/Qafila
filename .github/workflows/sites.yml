@@ -1,0 +1,36 @@
+# Qafila PC : compatibilité avec de vrais sites (affichage, vidéo YouTube, pages de connexion mail / banque,
+# formulaire envoyé) sur un vrai Windows. Rapport + captures dans l'artefact qafila-sites-pc.
+name: Qafila sites PC
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/sites.yml", "desktop/test/sites-e2e.mjs", "desktop/main/**", "shared/consent-unlock.js"]
+
+concurrency:
+  group: qafila-sites-pc
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Sites réels
+        run: node test/sites-e2e.mjs
+        timeout-minutes: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qafila-sites-pc
+          path: desktop/test-results/sites/
