@@ -316,5 +316,16 @@
   "autofill_save": "Save",
   "bm_move_to": "Move to",
   "bm_add_page": "Bookmark this page",
-  "bm_manage_all": "Manage bookmarks"
+  "bm_manage_all": "Manage bookmarks",
+  "look_section": "Style",
+  "look_glass": "Floating glass",
+  "look_classic": "Classic",
+  "look_minimal": "Minimal",
+  "look_bold": "High contrast",
+  "look_glass_desc": "Two-part glass bar, graphite background, like Safari.",
+  "look_classic_desc": "Solid opaque bar, full address, square corners, black background.",
+  "look_minimal_desc": "Thin one-part bar, no bookmarks bar, the page takes all the space.",
+  "look_bold_desc": "Everything bigger and bolder, dark opaque bar, readable at a glance.",
+  "look_custom": "Custom: your fine-tuned settings changed the style. Click a style to go back.",
+  "look_advanced": "Advanced"
 }

@@ -128,6 +128,25 @@ function preview(bar = toolbar().bar, { menu = false, sticky = false } = {}) {
   </div>`;
 }
 
+// ----- Styles prêts -----
+/** Style prêt qui correspond encore aux réglages, ou null (« Personnalisé »). */
+function currentLook() {
+  const s = settings(), looks = S.cfg.looks || {};
+  const id = looks[s.look] ? s.look : 'glass';
+  const L = looks[id];
+  if (!L) return null;
+  return Object.entries(L).every(([k, v]) => (k === 'toolbarStyle' ? (s.toolbar?.style || 'floating') : s[k]) === v) ? id : null;
+}
+
+/** Quatre grandes cartes en tête des réglages : chaque miniature montre l'allure obtenue (barre, fond, épaisseur). */
+function lookPicker() {
+  const cur = currentLook();
+  const cards = ['glass', 'classic', 'minimal', 'bold'].map((id) => `<button class="look-card${cur === id ? ' on' : ''}" data-do="applyLook" data-v="${id}" aria-pressed="${cur === id}">
+      <span class="look-thumb look-${id}"><span class="lt-bar"><i></i><b></b><i></i></span><span class="lt-fav"></span><span class="lt-page"><i class="h"></i><i></i><i></i><i class="s"></i></span></span>
+      <span class="look-name">${cur === id ? icon('check', 14) + ' ' : ''}${esc(t('look_' + id))}</span></button>`).join('');
+  return `<div class="grp"><div class="g-header">${esc(t('look_section'))}</div><div class="look-grid">${cards}</div><div class="g-footer">${esc(cur ? t('look_' + cur + '_desc') : t('look_custom'))}</div></div>`;
+}
+
 // ----- Pages -----
 const P = {};
 
@@ -137,18 +156,18 @@ P.settings = () => {
   const lang = s.language ? t('lang_' + s.language) : t('language_system');
   return {
     title: actionLabel('settings'), root: true,
-    body: `<button class="priv-card" data-nav="privacy"><span class="priv-ic">${icon('shieldHalf', 22)}</span><span class="priv-t">${esc(t('privacy_card_title'))}<span class="priv-s">${esc(t('privacy_card_sub'))}</span></span></button>`
+    body: lookPicker() + `<button class="priv-card" data-nav="privacy"><span class="priv-ic">${icon('shieldHalf', 22)}</span><span class="priv-t">${esc(t('privacy_card_title'))}<span class="priv-s">${esc(t('privacy_card_sub'))}</span></span></button>`
       + group([
-      navRow('grid', t('page_gallery'), '', 'gallery'),
       sup
         ? `<button class="s-row" data-do="support"><span class="s-ic heart">${icon('heart', 20)}</span><span class="s-l">${esc(t('page_support'))}</span><span class="s-chev">${icon('external', 16)}</span></button>`
         : `<div class="s-row disabled" aria-disabled="true"><span class="s-ic heart">${icon('heart', 20)}</span><span class="s-l">${esc(t('page_support'))}</span><span class="s-v">${esc(t('support_coming_soon'))}</span></div>`,
     ], { footer: sup ? t('support_desktop_pitch') : '' }) + group([
+      navRow('grid', t('page_gallery'), '', 'gallery'),
       navRow('circleHalf', t('page_appearance'), t('appearance_' + (s.appearance || 'system')), 'appearance'),
       navRow('toolbarIcon', t('page_toolbar'), t(s.toolbar?.position === 'bottom' ? 'position_bottom' : 'position_top'), 'toolbar'),
       navRow('link', t('page_address'), addressStyleLabel(s.addressStyle), 'address'),
       navRow('squares', t('action_tabs'), t(s.tabsLayout === 'grid' ? 'layout_grid' : 'layout_list'), 'tabsSettings'),
-    ]) + group([
+    ], { header: t('look_advanced') }) + group([
       navRow('search', t('page_search'), t('engine_' + (s.searchEngine || 'google')), 'search'),
       navRow('key', t('page_passwords'), vaultLabel(), 'passwords'),
       navRow('sync', t('page_transfer'), '', 'transfer'),
@@ -828,6 +847,7 @@ export function installSheetEvents() {
       }
       if (d === 'source') { q.openExternal('https://fefe-kurylen.github.io/Qafila/'); return; }
       // Style de l'interface : Classique minimaliste = barre pleine largeur opaque, en une partie, angles droits.
+      if (d === 'applyLook') { await q.settings.applyLook(b.dataset.v); return; }
       if (d === 'uiStyleClassic') { await q.settings.set('uiStyle', 'classic'); await saveToolbar({ style: 'classic', preset: toolbar().preset }); await q.settings.set('barLayout', 'one'); return; }
       if (d === 'uiStyleModern') { await q.settings.set('uiStyle', 'modern'); await saveToolbar({ style: 'floating', preset: toolbar().preset }); await q.settings.set('barLayout', 'split'); return; }
       if (d === 'resetToolbar') { await q.settings.applyPreset('complete'); toast(t('reset_bar_menu')); return; }

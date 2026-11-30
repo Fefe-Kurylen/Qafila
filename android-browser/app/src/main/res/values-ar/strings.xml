@@ -398,4 +398,14 @@
         <item quantity="other">%d أداة تتبّع</item>
     </plurals>
     <string name="start_privacy">لا جمع للبيانات · كل شيء يبقى على هذا الجهاز</string>
+    <string name="look_glass">زجاج عائم</string>
+    <string name="look_classic">كلاسيكي</string>
+    <string name="look_minimal">بسيط</string>
+    <string name="look_bold">تباين عالٍ</string>
+    <string name="look_glass_desc">شريط زجاجي بعيد عن الحواف، واسم الموقع بخط عريض، مثل سفاري.</string>
+    <string name="look_classic_desc">شريط ممتلئ في الأعلى مع العنوان الكامل، مثل متصفح الحاسوب.</string>
+    <string name="look_minimal_desc">لا شيء تقريبًا على الشاشة: شريط صغير يختفي أثناء القراءة.</string>
+    <string name="look_bold_desc">أزرار كبيرة وعريضة، وشريط داكن معتم، سهل القراءة من النظرة الأولى.</string>
+    <string name="look_section">النمط</string>
+    <string name="look_custom">مخصص: غيّرت إعداداتك الدقيقة النمط. المس نمطًا للعودة إليه.</string>
 </resources>

@@ -374,4 +374,14 @@
         <item quantity="other">%d Tracker</item>
     </plurals>
     <string name="start_privacy">Keine Datenerfassung · Alles bleibt auf diesem Gerät</string>
+    <string name="look_glass">Schwebendes Glas</string>
+    <string name="look_classic">Klassisch</string>
+    <string name="look_minimal">Minimal</string>
+    <string name="look_bold">Kontrast</string>
+    <string name="look_glass_desc">Glasleiste mit Abstand zum Rand, Seitenname fett, wie Safari.</string>
+    <string name="look_classic_desc">Volle Leiste oben mit vollständiger Adresse, wie ein Desktop-Browser.</string>
+    <string name="look_minimal_desc">Fast nichts auf dem Bildschirm: eine kleine Leiste, die beim Lesen verschwindet.</string>
+    <string name="look_bold_desc">Große, kräftige Tasten, dunkle deckende Leiste, auf einen Blick lesbar.</string>
+    <string name="look_section">Stil</string>
+    <string name="look_custom">Angepasst: deine Feineinstellungen haben den Stil verändert. Tippe auf einen Stil, um zurückzukehren.</string>
 </resources>

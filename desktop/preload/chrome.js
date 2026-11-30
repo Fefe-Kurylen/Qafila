@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld('qafila', {
     reset: (key) => invoke('settings:reset', { key }),
     schema: () => invoke('settings:schema'),
     applyPreset: (id) => invoke('settings:applyPreset', { id }),
+    applyLook: (id) => invoke('settings:applyLook', { id }),
   },
   /** Actions sur la page courante. */
   page: {

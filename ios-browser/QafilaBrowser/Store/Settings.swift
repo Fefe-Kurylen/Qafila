@@ -237,6 +237,67 @@ enum TranslateLanguage: String, Codable, CaseIterable, Identifiable {
     var label: String { switch self { case .fr: return L("Français"); case .en: return L("Anglais"); case .ar: return L("Arabe"); case .es: return L("Espagnol"); case .de: return L("Allemand"); case .it: return L("Italien"); case .pt: return L("Portugais") } }
 }
 
+// MARK: - Styles prêts
+
+/// Quatre styles complets et très différents : un seul choix change toute l'allure de Qafila
+/// (barre, adresse, tailles, couleurs, défilement). Les réglages fins restent dans « Avancé ».
+enum LookPreset: String, Codable, CaseIterable, Identifiable {
+    case glass, classic, minimal, bold
+    var id: String { rawValue }
+    var label: String {
+        switch self { case .glass: return L("Verre flottant"); case .classic: return L("Classique"); case .minimal: return L("Minimal"); case .bold: return L("Contraste") }
+    }
+    var description: String {
+        switch self {
+        case .glass: return L("Barre en verre détachée des bords, nom du site en gras, comme Safari.")
+        case .classic: return L("Barre pleine en haut avec l'adresse complète, comme un navigateur d'ordinateur.")
+        case .minimal: return L("Presque rien à l'écran : une petite barre qui disparaît pendant la lecture.")
+        case .bold: return L("Grands boutons épais, barre sombre opaque, lisible au premier coup d'œil.")
+        }
+    }
+    var symbol: String {
+        switch self { case .glass: return "drop"; case .classic: return "rectangle.topthird.inset.filled"; case .minimal: return "minus"; case .bold: return "textformat.size.larger" }
+    }
+
+    func apply(to s: inout Settings) {
+        let menu = s.toolbar.menu
+        func bar(_ p: ToolbarConfig.Preset, _ size: ButtonSize = .medium) -> [ToolbarSlot] {
+            ToolbarConfig.preset(p).bar.map { var x = $0; x.size = size; return x }
+        }
+        switch self {
+        case .glass:
+            s.toolbar = ToolbarConfig(bar: bar(.complete), menu: menu, style: .floating, position: .bottom)
+            s.glassTransparency = 0.5; s.addressStyle = .safari; s.buttonWeight = .regular; s.interfaceSize = .standard
+            s.scrollBehavior = .shrink; s.barColorLight = .mist; s.barColorDark = .graphite; s.accent = .mono
+            s.favoritesStyle = .icons; s.menuIcon = .dots; s.tabsLayout = .grid
+        case .classic:
+            s.toolbar = ToolbarConfig(bar: bar(.complete), menu: menu, style: .classic, position: .top)
+            s.glassTransparency = 0; s.addressStyle = .fullURL; s.buttonWeight = .regular; s.interfaceSize = .standard
+            s.scrollBehavior = .fixed; s.barColorLight = .white; s.barColorDark = .black; s.accent = .blue
+            s.favoritesStyle = .icons; s.menuIcon = .dotsCircle; s.tabsLayout = .list
+        case .minimal:
+            s.toolbar = ToolbarConfig(bar: bar(.minimal, .small), menu: menu, style: .glass, position: .bottom)
+            s.glassTransparency = 0.75; s.addressStyle = .domainPill; s.buttonWeight = .thin; s.interfaceSize = .compact
+            s.scrollBehavior = .hide; s.barColorLight = .white; s.barColorDark = .black; s.accent = .mono
+            s.favoritesStyle = .letters; s.menuIcon = .dots; s.tabsLayout = .grid
+        case .bold:
+            s.toolbar = ToolbarConfig(bar: bar(.navigation, .large), menu: menu, style: .classic, position: .bottom)
+            s.glassTransparency = 0; s.addressStyle = .safari; s.buttonWeight = .bold; s.interfaceSize = .large
+            s.scrollBehavior = .fixed; s.barColorLight = .graphite; s.barColorDark = .black; s.accent = .orange
+            s.favoritesStyle = .icons; s.menuIcon = .linesCircle; s.tabsLayout = .list
+        }
+        s.look = self
+    }
+
+    /// Le style correspond-il encore aux réglages (sinon « Personnalisé ») ?
+    func matches(_ s: Settings) -> Bool {
+        var t = s; apply(to: &t)
+        return t.toolbar.style == s.toolbar.style && t.toolbar.position == s.toolbar.position && t.addressStyle == s.addressStyle
+            && t.interfaceSize == s.interfaceSize && t.buttonWeight == s.buttonWeight && t.scrollBehavior == s.scrollBehavior
+            && t.barColorLight == s.barColorLight && t.barColorDark == s.barColorDark
+    }
+}
+
 // MARK: - Réglages
 
 struct Settings: Codable, Equatable {
@@ -255,6 +316,8 @@ struct Settings: Codable, Equatable {
     var barColorDark: BarColor = .graphite
     var appIcon: AppIconChoice = .classic
     var haptics: Bool = true
+    /// Dernier style prêt choisi (Réglages › Style).
+    var look: LookPreset = .glass
     // Barre d'outils
     var toolbar: ToolbarConfig = .preset(.complete)
     /// Transparence du verre (styles Verre et Flottante) : 0 = couleur de barre opaque, 1 = le plus transparent.
@@ -305,6 +368,8 @@ struct Settings: Codable, Equatable {
     static let currentDefaults = 3
 
     var ui: CGFloat { interfaceSize.scale }
+    /// Style prêt en cours, ou nil si des réglages fins l'ont modifié.
+    var currentLook: LookPreset? { look.matches(self) ? look : nil }
     var blockerEnabled: Bool { blockAds || blockTrackers || blockCookieBanners }
     func barColor(for scheme: ColorScheme) -> BarColor { scheme == .dark ? barColorDark : barColorLight }
 }
@@ -313,7 +378,7 @@ struct Settings: Codable, Equatable {
 extension Settings {
     enum CodingKeys: String, CodingKey {
         case searchEngine, searchBaseURL, customSearchTemplate, suggestions, hideAIAnswers, newTabPage, newTabCustomURL
-        case appearance, accent, barColorLight, barColorDark, appIcon, haptics
+        case appearance, accent, barColorLight, barColorDark, appIcon, haptics, look
         case toolbar, glassTransparency, buttonWeight, interfaceSize, favoritesStyle, menuIcon, scrollBehavior, landscapeTopBar, edgeSwipeNavigation
         case addressStyle, addressShowsFavicon, addressShowsReadingTime, addressTap, addressLongPress
         case tabsLayout, thumbnailSize, tabsSort, groupTabsByDomain, autoCloseTabs, comfortMode
@@ -330,7 +395,7 @@ extension Settings {
         customSearchTemplate = v(.customSearchTemplate, customSearchTemplate); suggestions = v(.suggestions, suggestions)
         hideAIAnswers = v(.hideAIAnswers, hideAIAnswers); newTabPage = v(.newTabPage, newTabPage); newTabCustomURL = v(.newTabCustomURL, newTabCustomURL)
         appearance = v(.appearance, appearance); accent = v(.accent, accent); barColorLight = v(.barColorLight, barColorLight)
-        barColorDark = v(.barColorDark, barColorDark); appIcon = v(.appIcon, appIcon); haptics = v(.haptics, haptics)
+        barColorDark = v(.barColorDark, barColorDark); appIcon = v(.appIcon, appIcon); haptics = v(.haptics, haptics); look = v(.look, look)
         toolbar = v(.toolbar, toolbar); glassTransparency = min(max(v(.glassTransparency, glassTransparency), 0), 1); buttonWeight = v(.buttonWeight, buttonWeight); menuIcon = v(.menuIcon, menuIcon)
         scrollBehavior = v(.scrollBehavior, scrollBehavior); landscapeTopBar = v(.landscapeTopBar, landscapeTopBar); edgeSwipeNavigation = v(.edgeSwipeNavigation, edgeSwipeNavigation)
         addressStyle = v(.addressStyle, addressStyle); addressShowsFavicon = v(.addressShowsFavicon, addressShowsFavicon)

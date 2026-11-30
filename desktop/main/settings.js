@@ -152,4 +152,22 @@ function sanitize(raw) {
 const BACKGROUNDS = { white: '#ffffff', graphite: '#262624', black: '#000000' };
 function backgroundColor(settings, dark) { return dark ? (BACKGROUNDS[settings?.darkBackground] || BACKGROUNDS.graphite) : BACKGROUNDS.white; }
 
-module.exports = { describe, defaults, validate, sanitize, presetConfig, defaultToolbar, DESKTOP_DEFAULTS, BACKGROUNDS, backgroundColor };
+/**
+ * Styles prêts (Réglages › Style) : quatre allures complètes et très différentes. Chacun règle d'un coup la barre,
+ * l'arrière-plan, les tailles, les couleurs et le défilement ; les boutons choisis par l'utilisateur sont gardés.
+ */
+const LOOKS = {
+  glass: { uiStyle: 'modern', barLayout: 'split', toolbarStyle: 'floating', glassTransparency: 0.5, darkBackground: 'graphite', barSize: 'medium', titleBarSize: 'medium', bookmarksBarSize: 'medium', uiScale: 1, showBookmarksBar: true, accent: 'mono', buttonWeight: 'regular', addressStyle: 'safari', scrollBehavior: 'fixed' },
+  classic: { uiStyle: 'classic', barLayout: 'one', toolbarStyle: 'classic', glassTransparency: 0, darkBackground: 'black', barSize: 'medium', titleBarSize: 'medium', bookmarksBarSize: 'medium', uiScale: 1, showBookmarksBar: true, accent: 'blue', buttonWeight: 'regular', addressStyle: 'fullURL', scrollBehavior: 'fixed' },
+  minimal: { uiStyle: 'modern', barLayout: 'one', toolbarStyle: 'glass', glassTransparency: 0.75, darkBackground: 'graphite', barSize: 'small', titleBarSize: 'small', bookmarksBarSize: 'small', uiScale: 0.9, showBookmarksBar: false, accent: 'mono', buttonWeight: 'thin', addressStyle: 'domainPill', scrollBehavior: 'shrink' },
+  bold: { uiStyle: 'classic', barLayout: 'one', toolbarStyle: 'classic', glassTransparency: 0, darkBackground: 'black', barSize: 'large', titleBarSize: 'large', bookmarksBarSize: 'large', uiScale: 1.25, showBookmarksBar: true, accent: 'orange', buttonWeight: 'bold', addressStyle: 'safari', scrollBehavior: 'fixed' },
+};
+/** Style prêt qui correspond encore aux réglages, ou null (« Personnalisé »). */
+function currentLook(s) {
+  const id = s?.look in LOOKS ? s.look : 'glass';
+  const L = LOOKS[id];
+  const same = Object.entries(L).every(([k, v]) => k === 'toolbarStyle' ? (s.toolbar?.style || 'floating') === v : (s[k] ?? defaults()[k]) === v);
+  return same ? id : null;
+}
+
+module.exports = { LOOKS, currentLook, describe, defaults, validate, sanitize, presetConfig, defaultToolbar, DESKTOP_DEFAULTS, BACKGROUNDS, backgroundColor };

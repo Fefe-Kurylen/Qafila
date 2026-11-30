@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import fr.qafila.browser.R
 import fr.qafila.browser.data.ToolbarAction
 import fr.qafila.browser.data.AccentColor
+import fr.qafila.browser.data.LookPreset
 import fr.qafila.browser.data.AddressLongPressAction
 import fr.qafila.browser.data.AddressStyle
 import fr.qafila.browser.data.AddressTapAction
@@ -125,9 +127,14 @@ private fun RootPage(store: BrowserStore, onDismiss: () -> Unit, open: (Settings
             Spacer(Modifier.height(12.dp))
             val supporter by store.support.isSupporter.collectAsState()
             val price by store.support.price.collectAsState()
-            // Pas d'aperçu en tête : la galerie de barres d'abord (les aperçus restent dans les sous-pages), puis le soutien (seul le cœur est en couleur).
+            // Style en tête : quatre allures complètes, très différentes, en grandes cartes ; les réglages fins sont dans « Avancé ».
+            SectionHeader(stringResource(R.string.look_section))
+            LookPicker(state.settings) { look -> store.updateSettings { look.apply(it) } }
+            val current = state.settings.look.takeIf { it.matches(state.settings) }
+            Text(stringResource(current?.descriptionRes ?: R.string.look_custom), Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
+                color = q.secondary, fontSize = 13.sp, lineHeight = 17.sp)
+            Spacer(Modifier.height(24.dp))
             GroupCard {
-                NavRow(stringResource(R.string.page_gallery), icon = QIcon.GRID) { open(SettingsPage.GALLERY) }; RowDivider(50.dp)
                 // Avec Stripe : pas de prix (contribution libre).
                 NavRow(stringResource(R.string.page_support), value = when {
                     store.support.viaStripe -> null
@@ -139,7 +146,9 @@ private fun RootPage(store: BrowserStore, onDismiss: () -> Unit, open: (Settings
             Spacer(Modifier.height(24.dp))
             // Valeur courante à droite de chaque page, comme sur iPhone.
             val s = state.settings
+            SectionHeader(stringResource(R.string.advanced))
             GroupCard {
+                NavRow(stringResource(R.string.page_gallery), icon = QIcon.GRID) { open(SettingsPage.GALLERY) }; RowDivider(50.dp)
                 NavRow(stringResource(R.string.page_appearance), value = s.appearance.label, icon = QIcon.CONTRAST) { open(SettingsPage.APPEARANCE) }; RowDivider(50.dp)
                 NavRow(stringResource(R.string.page_toolbar), value = s.toolbar.position.label, icon = QIcon.BAR) { open(SettingsPage.TOOLBAR) }; RowDivider(50.dp)
                 NavRow(stringResource(R.string.page_address), value = s.addressStyle.label, icon = QIcon.ADDRESS) { open(SettingsPage.ADDRESS) }; RowDivider(50.dp)
@@ -164,6 +173,61 @@ private fun RootPage(store: BrowserStore, onDismiss: () -> Unit, open: (Settings
                 Text(stringResource(R.string.app_name), color = q.secondary, fontSize = 15.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
             }
         }
+    }
+}
+
+/** Les quatre styles en grandes cartes (deux par ligne) : chaque miniature montre vraiment l'allure obtenue. */
+@Composable
+private fun LookPicker(s: Settings, onPick: (LookPreset) -> Unit) {
+    val q = LocalQ.current
+    val current = s.look.takeIf { it.matches(s) }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LookPreset.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { look ->
+                    val selected = current == look
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable { onPick(look) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        LookThumbnail(look, q.dark, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))
+                            .border(if (selected) 3.dp else 1.dp, if (selected) q.accent else q.separator, RoundedCornerShape(16.dp)))
+                        Spacer(Modifier.height(8.dp))
+                        Text((if (selected) "✓ " else "") + look.label, color = q.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Miniature d'écran : page fictive + barre du style (flottante, pleine en haut, mince, épaisse et sombre). */
+@Composable
+private fun LookThumbnail(look: LookPreset, dark: Boolean, modifier: Modifier) {
+    val page = if (dark) Color(0xFF1C1C1E) else Color.White
+    val ink = if (dark) Color.White else Color.Black
+    Box(modifier.background(page)) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = if (look == LookPreset.CLASSIC) 42.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.width(70.dp).height(9.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = 0.75f)))
+            repeat(5) { i -> Box(Modifier.then(if (i == 2) Modifier.width(60.dp) else Modifier.fillMaxWidth()).height(5.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = 0.13f))) }
+        }
+        when (look) {
+            LookPreset.GLASS -> Row(Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().height(28.dp)
+                .clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.08f)).border(0.6.dp, ink.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                QIconView(QIcon.ALIGN_LEFT, null, ink, 12.dp); Spacer(Modifier.width(6.dp))
+                Text("site.fr", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                QIconView(QIcon.RELOAD, null, ink, 12.dp)
+            }
+            LookPreset.CLASSIC -> Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(if (dark) Color.Black else Color.White).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Text("https://www.site.fr/page", color = ink.copy(alpha = 0.8f), fontSize = 9.sp, maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = 0.07f)).padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+            LookPreset.MINIMAL -> Text("site.fr", color = ink.copy(alpha = 0.7f), fontSize = 9.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).clip(RoundedCornerShape(9.dp)).background(ink.copy(alpha = 0.08f)).padding(horizontal = 12.dp, vertical = 3.dp))
+            LookPreset.BOLD -> Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp).background(Color(0xFF1F1F21)).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf(QIcon.BACK, QIcon.FORWARD, QIcon.TABS, QIcon.PLUS).forEach { QIconView(it, null, Color.White, 18.dp, weight = IconWeight.BOLD) }
+            }
+        }
+        if (look == LookPreset.BOLD) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp).fillMaxWidth().height(2.5.dp).background(Color(0xFFFF9500)))
     }
 }
 

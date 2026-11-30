@@ -374,4 +374,14 @@
         <item quantity="other">%d trackers</item>
     </plurals>
     <string name="start_privacy">No data collected · Everything stays on this device</string>
+    <string name="look_glass">Floating glass</string>
+    <string name="look_classic">Classic</string>
+    <string name="look_minimal">Minimal</string>
+    <string name="look_bold">High contrast</string>
+    <string name="look_glass_desc">Glass bar detached from the edges, site name in bold, like Safari.</string>
+    <string name="look_classic_desc">Solid bar at the top with the full address, like a desktop browser.</string>
+    <string name="look_minimal_desc">Almost nothing on screen: a small bar that disappears while you read.</string>
+    <string name="look_bold_desc">Large bold buttons, dark opaque bar, readable at a glance.</string>
+    <string name="look_section">Style</string>
+    <string name="look_custom">Custom: your fine-tuned settings changed the style. Tap a style to go back.</string>
 </resources>

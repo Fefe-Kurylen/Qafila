@@ -317,5 +317,16 @@
   "autofill_save": "Enregistrer",
   "bm_move_to": "Déplacer vers",
   "bm_add_page": "Ajouter cette page aux favoris",
-  "bm_manage_all": "Gérer les favoris"
+  "bm_manage_all": "Gérer les favoris",
+  "look_section": "Style",
+  "look_glass": "Verre flottant",
+  "look_classic": "Classique",
+  "look_minimal": "Minimal",
+  "look_bold": "Contraste",
+  "look_glass_desc": "Barre en verre en deux parties, arrière-plan graphite, comme Safari.",
+  "look_classic_desc": "Barre pleine opaque, adresse complète, angles droits, fond noir.",
+  "look_minimal_desc": "Barre fine en une partie, pas de barre de favoris, la page prend toute la place.",
+  "look_bold_desc": "Tout plus grand et plus épais, barre sombre opaque, lisible au premier coup d'œil.",
+  "look_custom": "Personnalisé : vos réglages fins ont modifié le style. Cliquez sur un style pour y revenir.",
+  "look_advanced": "Avancé"
 }

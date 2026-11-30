@@ -380,4 +380,14 @@
         <item quantity="other">%d rastreadores</item>
     </plurals>
     <string name="start_privacy">Sin recopilación de datos · Todo se queda en este dispositivo</string>
+    <string name="look_glass">Cristal flotante</string>
+    <string name="look_classic">Clásico</string>
+    <string name="look_minimal">Mínimo</string>
+    <string name="look_bold">Contraste</string>
+    <string name="look_glass_desc">Barra de cristal separada de los bordes, nombre del sitio en negrita, como Safari.</string>
+    <string name="look_classic_desc">Barra sólida arriba con la dirección completa, como un navegador de ordenador.</string>
+    <string name="look_minimal_desc">Casi nada en pantalla: una barra pequeña que desaparece mientras lees.</string>
+    <string name="look_bold_desc">Botones grandes y gruesos, barra oscura opaca, legible de un vistazo.</string>
+    <string name="look_section">Estilo</string>
+    <string name="look_custom">Personalizado: tus ajustes cambiaron el estilo. Toca un estilo para volver.</string>
 </resources>

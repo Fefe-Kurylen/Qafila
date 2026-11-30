@@ -316,5 +316,16 @@
   "autofill_save": "Speichern",
   "bm_move_to": "Verschieben nach",
   "bm_add_page": "Diese Seite als Lesezeichen speichern",
-  "bm_manage_all": "Lesezeichen verwalten"
+  "bm_manage_all": "Lesezeichen verwalten",
+  "look_section": "Stil",
+  "look_glass": "Schwebendes Glas",
+  "look_classic": "Klassisch",
+  "look_minimal": "Minimal",
+  "look_bold": "Kontrast",
+  "look_glass_desc": "Zweiteilige Glasleiste, Graphit-Hintergrund, wie Safari.",
+  "look_classic_desc": "Volle, deckende Leiste, vollständige Adresse, eckige Kanten, schwarzer Hintergrund.",
+  "look_minimal_desc": "Schmale einteilige Leiste, keine Lesezeichenleiste, die Seite nutzt den ganzen Platz.",
+  "look_bold_desc": "Alles größer und kräftiger, dunkle deckende Leiste, auf einen Blick lesbar.",
+  "look_custom": "Angepasst: deine Feineinstellungen haben den Stil verändert. Klicke auf einen Stil, um zurückzukehren.",
+  "look_advanced": "Erweitert"
 }

@@ -316,5 +316,16 @@
   "autofill_save": "Guardar",
   "bm_move_to": "Mover a",
   "bm_add_page": "Añadir esta página a marcadores",
-  "bm_manage_all": "Gestionar marcadores"
+  "bm_manage_all": "Gestionar marcadores",
+  "look_section": "Estilo",
+  "look_glass": "Cristal flotante",
+  "look_classic": "Clásico",
+  "look_minimal": "Mínimo",
+  "look_bold": "Contraste",
+  "look_glass_desc": "Barra de cristal en dos partes, fondo grafito, como Safari.",
+  "look_classic_desc": "Barra sólida opaca, dirección completa, esquinas rectas, fondo negro.",
+  "look_minimal_desc": "Barra fina en una parte, sin barra de marcadores, la página ocupa todo el espacio.",
+  "look_bold_desc": "Todo más grande y grueso, barra oscura opaca, legible de un vistazo.",
+  "look_custom": "Personalizado: tus ajustes cambiaron el estilo. Haz clic en un estilo para volver.",
+  "look_advanced": "Avanzado"
 }

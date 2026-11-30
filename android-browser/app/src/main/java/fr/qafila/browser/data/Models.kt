@@ -216,6 +216,39 @@ enum class SearchEngine(@StringRes override val labelRes: Int, val needsBaseUrl:
     CENTERED_PLAIN(R.string.address_plain, R.string.address_plain_desc),
     HIDDEN(R.string.address_hidden, R.string.address_hidden_desc),
 }
+/** Quatre styles complets et très différents (un seul choix change toute l'allure ; réglages fins dans « Avancé »). */
+@Serializable enum class LookPreset(@StringRes override val labelRes: Int, @StringRes val descriptionRes: Int) : Labeled {
+    GLASS(R.string.look_glass, R.string.look_glass_desc),
+    CLASSIC(R.string.look_classic, R.string.look_classic_desc),
+    MINIMAL(R.string.look_minimal, R.string.look_minimal_desc),
+    BOLD(R.string.look_bold, R.string.look_bold_desc);
+
+    fun apply(s: Settings): Settings {
+        val menu = s.toolbar.menu
+        fun bar(p: ToolbarConfig.Preset, size: ButtonSize = ButtonSize.MEDIUM) = ToolbarConfig.preset(p).bar.map { it.copy(size = size) }
+        return when (this) {
+            GLASS -> s.copy(toolbar = ToolbarConfig(bar(ToolbarConfig.Preset.COMPLETE), menu, ToolbarStyle.FLOATING, ToolbarPosition.BOTTOM),
+                glassTransparency = 0.5, addressStyle = AddressStyle.SAFARI, iconWeight = IconWeight.REGULAR, scrollBehavior = ScrollBehavior.SHRINK,
+                barColorLight = BarColor.LIGHT_GREY, barColorDark = BarColor.GRAPHITE, accent = AccentColor.MONO, menuIcon = MenuIconStyle.DOTS, tabsLayout = TabsLayout.GRID)
+            CLASSIC -> s.copy(toolbar = ToolbarConfig(bar(ToolbarConfig.Preset.COMPLETE), menu, ToolbarStyle.CLASSIC, ToolbarPosition.TOP),
+                glassTransparency = 0.0, addressStyle = AddressStyle.FULL_URL, iconWeight = IconWeight.REGULAR, scrollBehavior = ScrollBehavior.FIXED,
+                barColorLight = BarColor.WHITE, barColorDark = BarColor.BLACK, accent = AccentColor.BLUE, menuIcon = MenuIconStyle.DOTS_CIRCLE, tabsLayout = TabsLayout.LIST)
+            MINIMAL -> s.copy(toolbar = ToolbarConfig(bar(ToolbarConfig.Preset.MINIMAL, ButtonSize.SMALL), menu, ToolbarStyle.GLASS, ToolbarPosition.BOTTOM),
+                glassTransparency = 0.75, addressStyle = AddressStyle.CENTERED_DOMAIN, iconWeight = IconWeight.THIN, scrollBehavior = ScrollBehavior.HIDE,
+                barColorLight = BarColor.WHITE, barColorDark = BarColor.BLACK, accent = AccentColor.MONO, menuIcon = MenuIconStyle.DOTS, tabsLayout = TabsLayout.GRID)
+            BOLD -> s.copy(toolbar = ToolbarConfig(bar(ToolbarConfig.Preset.NAVIGATION, ButtonSize.LARGE), menu, ToolbarStyle.CLASSIC, ToolbarPosition.BOTTOM),
+                glassTransparency = 0.0, addressStyle = AddressStyle.SAFARI, iconWeight = IconWeight.BOLD, scrollBehavior = ScrollBehavior.FIXED,
+                barColorLight = BarColor.GRAPHITE, barColorDark = BarColor.BLACK, accent = AccentColor.ORANGE, menuIcon = MenuIconStyle.LINES_CIRCLE, tabsLayout = TabsLayout.LIST)
+        }.copy(look = this)
+    }
+
+    /** Le style correspond-il encore aux réglages (sinon « Personnalisé ») ? */
+    fun matches(s: Settings): Boolean {
+        val t = apply(s)
+        return t.toolbar.style == s.toolbar.style && t.toolbar.position == s.toolbar.position && t.addressStyle == s.addressStyle &&
+            t.iconWeight == s.iconWeight && t.scrollBehavior == s.scrollBehavior && t.barColorLight == s.barColorLight && t.barColorDark == s.barColorDark
+    }
+}
 @Serializable enum class AddressTapAction(@StringRes override val labelRes: Int) : Labeled { EDIT(R.string.tap_edit_address), MENU(R.string.tap_open_menu) }
 @Serializable enum class AddressLongPressAction(@StringRes override val labelRes: Int) : Labeled { MENU(R.string.tap_open_menu), COPY(R.string.long_press_copy), NONE(R.string.nothing) }
 @Serializable enum class IconWeight(@StringRes override val labelRes: Int, val stroke: Float) : Labeled { THIN(R.string.weight_thin, 1.3f), REGULAR(R.string.weight_regular, 1.65f), BOLD(R.string.weight_bold, 2.2f) }
@@ -262,6 +295,8 @@ data class Settings(
     /** Transparence du verre (styles Verre et Flottante) : 0 = couleur pleine, 1 = le plus transparent. */
     val glassTransparency: Double = 0.5,
     val haptics: Boolean = true,
+    /** Dernier style prêt choisi (Réglages › Style). */
+    val look: LookPreset = LookPreset.GLASS,
     // Barre d'outils
     val toolbar: ToolbarConfig = ToolbarConfig.preset(ToolbarConfig.Preset.COMPLETE),
     val landscapeTopBar: Boolean = false,

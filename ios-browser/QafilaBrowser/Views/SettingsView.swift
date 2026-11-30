@@ -58,15 +58,20 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
+                    LookPicker().listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+                } header: { Text("Style") } footer: {
+                    Text(store.settings.currentLook == nil ? L("Personnalisé : vos réglages fins ont modifié le style. Touchez un style pour y revenir.") : store.settings.look.description)
+                }
+                Section { link(.support) }
+                Section {
+                    ForEach([SettingsRoute.appearance, .toolbar, .address, .tabs]) { link($0) }
                     NavigationLink { ToolbarGalleryView(embedded: true) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "square.grid.2x2").font(.system(size: 17, weight: store.settings.buttonWeight.fontWeight)).frame(width: 28)
                             Text("Galerie de barres")
                         }
                     }
-                    link(.support)
-                }
-                Section { ForEach([SettingsRoute.appearance, .toolbar, .address, .tabs]) { link($0) } }
+                } header: { Text("Avancé") }
                 Section { ForEach([SettingsRoute.search, .privacy, .reading, .energy]) { link($0) } }
                 Section { link(.about) }
             }
@@ -127,6 +132,111 @@ struct SettingsView: View {
         case .reading: ReadingSettings()
         case .energy: EnergySettings()
         case .about: AboutSettings()
+        }
+    }
+}
+
+// MARK: - Styles prêts
+
+/// Les quatre styles en grandes cartes : chaque miniature montre vraiment l'allure obtenue (position, forme et épaisseur de la barre).
+struct LookPicker: View {
+    @EnvironmentObject var store: BrowserStore
+
+    var body: some View {
+        let current = store.settings.currentLook
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            ForEach(LookPreset.allCases) { look in
+                Button {
+                    store.haptic(.medium)
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { look.apply(to: &store.settings) }
+                } label: {
+                    VStack(spacing: 8) {
+                        LookThumbnail(look: look)
+                            .frame(height: 150)
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(current == look ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: current == look ? 3 : 1))
+                        HStack(spacing: 5) {
+                            if current == look { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                            Text(look.label).font(.system(size: 15, weight: .semibold))
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(look.label)
+                .accessibilityAddTraits(current == look ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Miniature d'écran pour un style : page fictive + sa barre (flottante, pleine en haut, mince, épaisse et sombre).
+struct LookThumbnail: View {
+    let look: LookPreset
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let pageBG = dark ? Color(white: 0.11) : Color.white
+        let ink = dark ? Color.white : Color.black
+        ZStack(alignment: look == .classic ? .top : .bottom) {
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(pageBG)
+            VStack(alignment: .leading, spacing: 6) {
+                RoundedRectangle(cornerRadius: 3).fill(ink.opacity(0.75)).frame(width: 70, height: 9)
+                ForEach(0..<5, id: \.self) { i in RoundedRectangle(cornerRadius: 2).fill(ink.opacity(0.13)).frame(width: i == 2 ? 60 : nil, height: 5) }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, look == .classic ? 40 : 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            bar(dark: dark, ink: ink)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    @ViewBuilder private func bar(dark: Bool, ink: Color) -> some View {
+        switch look {
+        case .glass:
+            HStack(spacing: 8) {
+                Image(systemName: "text.alignleft")
+                Text("site.fr").font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.clockwise")
+            }
+            .font(.system(size: 10, weight: .medium)).foregroundStyle(ink)
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(Capsule().fill(.ultraThinMaterial))
+            .overlay(Capsule().strokeBorder(ink.opacity(0.15), lineWidth: 0.6))
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .padding(10)
+        case .classic:
+            HStack(spacing: 6) {
+                Image(systemName: "lock.fill").font(.system(size: 8))
+                Text("https://www.site.fr/page").font(.system(size: 9)).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "ellipsis.circle").font(.system(size: 11))
+            }
+            .foregroundStyle(ink.opacity(0.8))
+            .padding(.horizontal, 8).frame(height: 22)
+            .background(RoundedRectangle(cornerRadius: 6).fill(ink.opacity(0.07)))
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background(dark ? Color.black : Color.white)
+            .overlay(alignment: .bottom) { Rectangle().fill(ink.opacity(0.15)).frame(height: 0.6) }
+        case .minimal:
+            Text("site.fr").font(.system(size: 9, weight: .regular)).foregroundStyle(ink.opacity(0.7))
+                .padding(.horizontal, 12).frame(height: 18)
+                .background(Capsule().fill(.ultraThinMaterial))
+                .padding(.bottom, 8)
+        case .bold:
+            HStack {
+                Image(systemName: "chevron.left"); Spacer(); Image(systemName: "chevron.right"); Spacer()
+                Image(systemName: "square.on.square"); Spacer(); Image(systemName: "plus")
+            }
+            .font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+            .padding(.horizontal, 16).frame(height: 44)
+            .frame(maxWidth: .infinity)
+            .background(Color(red: 0.12, green: 0.12, blue: 0.13))
+            .overlay(alignment: .top) { Rectangle().fill(Color.orange).frame(height: 2.5) }
         }
     }
 }

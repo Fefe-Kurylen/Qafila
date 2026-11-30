@@ -393,4 +393,14 @@
         <item quantity="other">%d traqueurs</item>
     </plurals>
     <string name="start_privacy">Aucune collecte · Tout reste sur cet appareil</string>
+    <string name="look_glass">Verre flottant</string>
+    <string name="look_classic">Classique</string>
+    <string name="look_minimal">Minimal</string>
+    <string name="look_bold">Contraste</string>
+    <string name="look_glass_desc">Barre en verre détachée des bords, nom du site en gras, comme Safari.</string>
+    <string name="look_classic_desc">Barre pleine en haut avec l\'adresse complète, comme un navigateur d\'ordinateur.</string>
+    <string name="look_minimal_desc">Presque rien à l\'écran : une petite barre qui disparaît pendant la lecture.</string>
+    <string name="look_bold_desc">Grands boutons épais, barre sombre opaque, lisible au premier coup d\'œil.</string>
+    <string name="look_section">Style</string>
+    <string name="look_custom">Personnalisé : vos réglages fins ont modifié le style. Touchez un style pour y revenir.</string>
 </resources>

@@ -27,6 +27,7 @@
       "note": "Libellés : Auto (couleur du site), Blanc, Gris clair, Lilas, Rose, Ardoise, Graphite, Noir (DESIGN.md §6)." },
     "AppIcon": { "ios": "AppIconChoice", "android": "AppIcon", "values": ["classic", "dark", "ink", "desert", "gold"], "note": "gold = réservée aux soutiens." },
     "ToolbarStyle": { "ios": "ToolbarStyle", "android": "ToolbarStyle", "values": ["classic", "glass", "floating"] },
+    "LookPreset": { "ios": "LookPreset", "android": "LookPreset", "values": ["glass", "classic", "minimal", "bold"] },
     "ToolbarPosition": { "ios": "ToolbarPosition", "android": "ToolbarPosition", "values": ["bottom", "top"] },
     "ButtonSize": { "ios": "ButtonSize", "android": "ButtonSize", "values": ["small", "medium", "large"], "note": "17 / 20 / 23 pt." },
     "ButtonWeight": { "ios": "ButtonWeight", "android": "IconWeight", "values": ["thin", "regular", "bold"], "note": "Trait 1,1–1,15 / 1,5 / 2 px." },
@@ -63,6 +64,7 @@
     { "key": "barColorDark", "section": "appearance", "label": "Couleur de la barre — mode sombre", "type": "enum:BarColor", "default": "graphite", "platformDefaults": { "android": "auto" }, "iosType": "BarColor", "androidType": "BarColor", "sync": true, "status": "shipped" },
     { "key": "appIcon", "section": "appearance", "label": "Icône de l'application", "type": "enum:AppIcon", "default": "classic", "iosType": "AppIconChoice", "androidType": "AppIcon", "sync": false, "status": "shipped", "note": "Propre à l'appareil (COFFRE-SYNC.md §4.1) ; l'icône Or dépend du soutien acheté sur cet appareil." },
     { "key": "haptics", "section": "appearance", "label": "Vibrations", "type": "boolean", "default": true, "iosType": "Bool", "androidType": "Boolean", "sync": false, "status": "shipped" },
+    { "key": "look", "section": "appearance", "label": "Style", "type": "enum:LookPreset", "default": "glass", "iosType": "LookPreset", "androidType": "LookPreset", "sync": true, "status": "shipped", "note": "30/11/2026 (demande de Félix) : quatre styles prêts très différents (Verre flottant, Classique, Minimal, Contraste) en tête des réglages, réglages fins rangés dans « Avancé ». Un style règle d'un coup barre, adresse, tailles, couleurs et défilement." },
     { "key": "glassTransparency", "section": "appearance", "label": "Transparence", "type": "number", "default": 0.5, "range": [0, 1], "wireEncoding": "entier en millièmes (0–1000)", "iosType": "Double", "androidType": "Double", "sync": true, "status": "shipped" },
 
     { "key": "toolbar", "section": "toolbar", "label": "Barre et menu", "type": "object:ToolbarConfig", "default": { "preset": "complete" }, "iosType": "ToolbarConfig", "androidType": "ToolbarConfig", "sync": true, "status": "shipped",
