@@ -399,6 +399,9 @@ final class TabManager: NSObject, ObservableObject {
     }
 
     private func tabID(for web: WKWebView) -> UUID? { views.first { $0.value === web }?.key }
+    /// Passage en HTTPS : sites déjà basculés (et quand), et sites qui ne fonctionnent qu'en http.
+    fileprivate var upgradedHosts: [String: Date] = [:]
+    fileprivate var httpOnlyHosts: Set<String> = []
 }
 
 // MARK: - Délégués WebKit
@@ -410,11 +413,23 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
             preferences.preferredContentMode = store.isDesktop(tab) ? .desktop : .mobile
         }
         if navigationAction.targetFrame?.isMainFrame == true { applyRules(to: webView, url: url) }
-        // Passage automatique en HTTPS
-        if let store, store.settings.upgradeToHTTPS, let u = url, u.scheme == "http", navigationAction.targetFrame?.isMainFrame == true,
+        // Passage automatique en HTTPS : seulement pour une simple ouverture de page (GET, pas un formulaire envoyé,
+        // dont les réponses seraient perdues), et jamais deux fois pour un site qui renvoie lui-même vers http
+        // (sinon la page tournait en boucle et ne s'affichait jamais).
+        if let store, store.settings.upgradeToHTTPS, let u = url, u.scheme == "http", let host = u.host,
+           navigationAction.targetFrame?.isMainFrame == true,
+           (navigationAction.request.httpMethod ?? "GET") == "GET",
+           navigationAction.navigationType != .formSubmitted, navigationAction.navigationType != .formResubmitted,
+           !httpOnlyHosts.contains(host),
            var comps = URLComponents(url: u, resolvingAgainstBaseURL: false) {
-            comps.scheme = "https"
-            if let https = comps.url { webView.load(URLRequest(url: https)); decisionHandler(.cancel, preferences); return }
+            if let t = upgradedHosts[host], Date().timeIntervalSince(t) < 15 {
+                // Le site vient de renvoyer vers http après notre passage en https : on le laisse en http.
+                httpOnlyHosts.insert(host)
+            } else {
+                upgradedHosts[host] = Date()
+                comps.scheme = "https"
+                if let https = comps.url { webView.load(URLRequest(url: https)); decisionHandler(.cancel, preferences); return }
+            }
         }
         // Liens externes (tel:, mailto:, stores)
         if let u = url, let scheme = u.scheme, !["http", "https", "about", "file", "data", "blob"].contains(scheme) {

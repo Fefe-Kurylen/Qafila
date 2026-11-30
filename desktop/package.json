@@ -70,6 +70,10 @@
         "to": "shared/qafila-forms.js"
       },
       {
+        "from": "../shared/consent-unlock.js",
+        "to": "shared/consent-unlock.js"
+      },
+      {
         "from": "../shared/support.json",
         "to": "shared/support.json"
       },

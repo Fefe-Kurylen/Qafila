@@ -36,7 +36,14 @@ function baseDomain(host) {
 
 function hostOf(url) { try { return new URL(url).hostname; } catch { return ''; } }
 
-const cookieCSS = lists.cookieSelectors.join(', ') + ' { display: none !important; visibility: hidden !important; }\nhtml, body { overflow: auto !important; position: static !important; }';
+const cookieCSS = lists.cookieSelectors.join(', ') + ' { display: none !important; visibility: hidden !important; }';
+/** Script partagé (shared/consent-unlock.js) : rend le défilement seulement si un bandeau masqué bloquait la page. */
+const consentUnlock = (() => {
+  const fs = require('fs'), path = require('path');
+  const dirs = [process.resourcesPath && path.join(process.resourcesPath, 'shared'), path.join(__dirname, '..', '..', 'shared')].filter(Boolean);
+  for (const d of dirs) { try { return fs.readFileSync(path.join(d, 'consent-unlock.js'), 'utf8'); } catch { /* suivant */ } }
+  return '';
+})();
 const adCSS = lists.adSelectors.join(', ') + ' { display: none !important; }';
 
 class Blocker {
@@ -81,6 +88,12 @@ class Blocker {
     if (!this.isActive(pageURL)) return '';
     const s = this.getSettings();
     return (s.blockCookieBanners ? cookieCSS + '\n' : '') + (s.blockAds ? adCSS : '');
+  }
+
+  /** Script à exécuter au dom-ready (monde isolé) quand les bandeaux de cookies sont masqués, sinon ''. */
+  scriptFor(pageURL) {
+    if (!this.isActive(pageURL) || !this.getSettings().blockCookieBanners) return '';
+    return consentUnlock;
   }
 
   resetCount(wcId) { this.blocked.set(wcId, 0); }

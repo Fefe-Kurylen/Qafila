@@ -56,6 +56,6 @@ object ContentBlocker {
         }
     }
 
-    val cookieCss: String get() = cookieSelectors.joinToString(", ") + " { display: none !important; visibility: hidden !important; }\nhtml, body { overflow: auto !important; position: static !important; }"
+    val cookieCss: String get() = cookieSelectors.joinToString(", ") + " { display: none !important; visibility: hidden !important; }"
     val adCss: String get() = adSelectors.joinToString(", ") + " { display: none !important; }"
 }

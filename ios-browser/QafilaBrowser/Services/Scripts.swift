@@ -21,19 +21,29 @@ enum Scripts {
     })();
     """
 
-    /// Bandeau de cookies masqué par le bloqueur : beaucoup de sites bloquent aussi le défilement (overflow: hidden)
-    /// tant qu'on n'a pas répondu. Si un bandeau connu est présent mais masqué, le défilement est rendu à la page.
+    /// Défilement rendu quand un bandeau de cookies a été masqué par le bloqueur (copie de shared/consent-unlock.js) :
+    /// seulement si la page est vraiment bloquée et qu'aucune fenêtre du site (questionnaire, menu) n'est ouverte.
     static let consentUnlock = """
-    (function(){
-      var sel = '#onetrust-consent-sdk,#didomi-host,#CybotCookiebotDialog,#sp_message_container,[id^="sp_message_container_"],#qc-cmp2-container,.fc-consent-root,#usercentrics-root,#tarteaucitronRoot,#axeptio_overlay,#cookie-banner,#cookie-consent';
-      function unlock(){
+    (function () {
+      var SEL = '#onetrust-consent-sdk,#onetrust-banner-sdk,#didomi-host,#didomi-popup,#CybotCookiebotDialog,#sp_message_container,[id^="sp_message_container_"],#qc-cmp2-container,.qc-cmp2-container,.fc-consent-root,#usercentrics-root,#tarteaucitronRoot,#axeptio_overlay,#cookie-banner,#cookie-consent,.cookie-consent,#cookie-wall,.cookie-wall,.cookiewall';
+      var LOCKS = ['sp-message-open', 'didomi-popup-open', 'qc-cmp2-noscroll', 'ot-overflow-hidden', 'tarteaucitron-modal-open', 'axeptio-open', 'cmp-open', 'cookie-wall-open'];
+      function visible(e) { var r = e.getBoundingClientRect(); var s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; }
+      function unlock() {
         try {
-          var hidden = Array.prototype.some.call(document.querySelectorAll(sel), function(e){ return getComputedStyle(e).display === 'none'; });
+          var root = document.documentElement, body = document.body;
+          if (!root || !body) return;
+          var banners = document.querySelectorAll(SEL);
+          var hidden = Array.prototype.some.call(banners, function (e) { return getComputedStyle(e).display === 'none'; });
           if (!hidden) return;
-          [document.documentElement, document.body].forEach(function(e){
-            if (e && getComputedStyle(e).overflow === 'hidden') { e.style.setProperty('overflow', 'auto', 'important'); e.style.setProperty('position', 'static', 'important'); }
+          LOCKS.forEach(function (c) { root.classList.remove(c); body.classList.remove(c); });
+          var dialog = Array.prototype.some.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog[open]'), function (e) {
+            return !e.closest(SEL) && visible(e);
           });
-          document.documentElement.classList.remove('sp-message-open');
+          if (dialog) return;
+          [root, body].forEach(function (e) {
+            var s = getComputedStyle(e);
+            if (s.overflow === 'hidden' || s.overflowY === 'hidden') e.style.setProperty('overflow-y', 'auto', 'important');
+          });
         } catch (e) {}
       }
       unlock(); setTimeout(unlock, 1200); setTimeout(unlock, 4000);

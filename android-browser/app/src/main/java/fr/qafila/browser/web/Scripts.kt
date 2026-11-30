@@ -2,6 +2,34 @@ package fr.qafila.browser.web
 
 /** Scripts injectés : temps de lecture + couleur du site, mode sombre, masquage CSS, lecteur, page d'erreur. */
 object Scripts {
+    /** Défilement rendu quand un bandeau de cookies a été masqué (copie de shared/consent-unlock.js). */
+    val consentUnlock = """
+(function () {
+  var SEL = '#onetrust-consent-sdk,#onetrust-banner-sdk,#didomi-host,#didomi-popup,#CybotCookiebotDialog,#sp_message_container,[id^="sp_message_container_"],#qc-cmp2-container,.qc-cmp2-container,.fc-consent-root,#usercentrics-root,#tarteaucitronRoot,#axeptio_overlay,#cookie-banner,#cookie-consent,.cookie-consent,#cookie-wall,.cookie-wall,.cookiewall';
+  var LOCKS = ['sp-message-open', 'didomi-popup-open', 'qc-cmp2-noscroll', 'ot-overflow-hidden', 'tarteaucitron-modal-open', 'axeptio-open', 'cmp-open', 'cookie-wall-open'];
+  function visible(e) { var r = e.getBoundingClientRect(); var s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; }
+  function unlock() {
+    try {
+      var root = document.documentElement, body = document.body;
+      if (!root || !body) return;
+      var banners = document.querySelectorAll(SEL);
+      var hidden = Array.prototype.some.call(banners, function (e) { return getComputedStyle(e).display === 'none'; });
+      if (!hidden) return;
+      LOCKS.forEach(function (c) { root.classList.remove(c); body.classList.remove(c); });
+      var dialog = Array.prototype.some.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog[open]'), function (e) {
+        return !e.closest(SEL) && visible(e);
+      });
+      if (dialog) return;
+      [root, body].forEach(function (e) {
+        var s = getComputedStyle(e);
+        if (s.overflow === 'hidden' || s.overflowY === 'hidden') e.style.setProperty('overflow-y', 'auto', 'important');
+      });
+    } catch (e) {}
+  }
+  unlock(); setTimeout(unlock, 1200); setTimeout(unlock, 4000);
+})();
+"""
+
     /** Temps de lecture (200 mots/min) + couleur du site : theme-color (selon le mode clair/sombre), sinon fond de la page, normalisée en rgb(). */
     val pageInfo = """
         (function(){ try {

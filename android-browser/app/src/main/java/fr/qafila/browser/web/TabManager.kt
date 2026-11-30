@@ -236,6 +236,9 @@ class TabManager(private val context: Context, private val store: BrowserStore, 
         val active = store.isBlockerActive(host)
         view.evaluateJavascript(Scripts.injectCss("qafila-cookies", ContentBlocker.cookieCss, active && s.blockCookieBanners), null)
         view.evaluateJavascript(Scripts.injectCss("qafila-ads", ContentBlocker.adCss, active && s.blockAds), null)
+        // Plus de règle forcée sur html / body (elle cassait de nombreux sites et questionnaires) : le défilement
+        // n'est rendu que si un bandeau masqué bloquait vraiment la page.
+        if (active && s.blockCookieBanners) view.evaluateJavascript(Scripts.consentUnlock, null)
     }
 
     // ----- Clients WebView -----

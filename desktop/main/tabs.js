@@ -437,6 +437,8 @@ class TabManager extends EventEmitter {
       const url = wc.getURL();
       const css = this.blocker.cssFor(url);
       if (css) wc.insertCSS(css).catch(() => {});
+      const unlock = this.blocker.scriptFor(url);
+      if (unlock) wc.executeJavaScriptInIsolatedWorld(4713, [{ code: unlock }]).catch(() => {});
       const tab = this.store.tabs.find((x) => x.id === tabId);
       if (tab && this.isDarkened(tab)) wc.insertCSS(scripts.darkenCSS).catch(() => {});
       // Remplissage des mots de passe : script des formulaires injecté dans un monde isolé (main/autofill.js).
