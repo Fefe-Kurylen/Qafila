@@ -458,7 +458,7 @@ struct ToolbarButton: View {
     private var nav: (back: Bool, forward: Bool) { tab.flatMap { tabManager.navState[$0.id] } ?? (false, false) }
     private var isEnabled: Bool {
         switch slot.action {
-        case .back: return nav.back
+        case .back: return nav.back || tab.map { tabManager.openers[$0.id] != nil } ?? false
         case .forward: return nav.forward
         default: return true
         }

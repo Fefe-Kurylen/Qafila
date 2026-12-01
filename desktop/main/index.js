@@ -264,7 +264,7 @@ function describeTabs() {
       // Le chrome ne reçoit qu'une adresse data: (icône téléchargée par la session de l'onglet), jamais l'adresse du site.
       faviconData: tab.isPrivate ? null : Q.favicons.get(tab.faviconURL, Q.tabs.sessionFor(tab)),
       themeColor: tab.themeColorHex, host: host.replace(/^www\./, ''), selected: tab.id === Q.store.selected,
-      loading: live.loading, progress: live.progress, canGoBack: live.canGoBack, canGoForward: live.canGoForward,
+      loading: live.loading, progress: live.progress, canGoBack: Q.tabs.canBack(tab.id, live), canGoForward: live.canGoForward,
       blocked: live.blocked, reader: live.reader, translated: !!Q.translator?.isOn(tab.id),
       bookmarked: Q.store.isBookmarked(tab.url), darkened: Q.tabs.isDarkened(tab), desktop: Q.tabs.isDesktop(tab),
       blockerActive: Q.blocker.isActive(tab.url || ''), javascript: Q.tabs.isJavaScriptEnabled(tab.url || ''),
@@ -1046,7 +1046,8 @@ function createWindow() {
   Q.tabs.on('shown', () => { setCollapse('none'); broadcast(); });
   Q.tabs.on('glass', (id) => { if (id === Q.store.selected) Q.glass.refresh(50); });
   Q.tabs.on('scroll', (id, d) => { Q.autofill?.onTabEvent('scroll', id); if (id === Q.store.selected) { Q.glass.onScroll(!!d.final); onPageScroll(id, d); } });
-  Q.tabs.on('open-tab', (o) => newTab(o));
+  Q.tabs.on('open-tab', (o) => { const t = newTab(o); if (o.opener && t?.id) Q.tabs.openers.set(t.id, o.opener); });
+  Q.tabs.on('back-to-opener', (id, from) => { closeTab(id); selectTab(from); });
   Q.tabs.on('found', (id, result) => { if (id === Q.store.selected) Q.chrome.webContents.send('qafila:found', result); });
   Q.tabs.on('status', (id, url) => { if (id === Q.store.selected) Q.chrome.webContents.send('qafila:status', url); });
   Q.tabs.on('input', shortcut);

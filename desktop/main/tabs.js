@@ -20,6 +20,7 @@ const scripts = require('./scripts');
 const search = require('./search');
 const { safeFaviconURL } = require('./favicon');
 
+const START_ARRANGE = require('./start-arrange');
 const PAGE_PRELOAD = path.join(__dirname, '..', 'preload', 'page.js');
 
 /** Copie un texte (Electron 44+ : clipboard.writeText renvoie une promesse ; un échec est ignoré). */
@@ -134,6 +135,7 @@ class TabManager extends EventEmitter {
     this.offline = offline;
     this.views = new Map();      // tabId → WebContentsView
     this.live = new Map();       // tabId → { loading, progress, canGoBack, canGoForward, blocked }
+    this.openers = new Map();    // onglet ouvert par un lien → onglet d'origine
     this.readerActive = new Set();
     this.upgradedFrom = new Map(); // webContentsId → adresse http d'origine d'un passage forcé en https
     this.httpOnlyHosts = new Set();        // sites restés en http (https impossible), onglets ordinaires
@@ -441,6 +443,7 @@ class TabManager extends EventEmitter {
       if (css) wc.insertCSS(css).catch(() => {});
       const unlock = this.blocker.scriptFor(url);
       if (unlock) wc.executeJavaScriptInIsolatedWorld(4713, [{ code: unlock }]).catch(() => {});
+      if (url.startsWith('data:text/html')) wc.executeJavaScriptInIsolatedWorld(4714, [{ code: START_ARRANGE }]).catch(() => {});
       const tab = this.store.tabs.find((x) => x.id === tabId);
       if (tab && this.isDarkened(tab)) wc.insertCSS(scripts.darkenCSS).catch(() => {});
       // Remplissage des mots de passe : script des formulaires injecté dans un monde isolé (main/autofill.js).
@@ -536,7 +539,7 @@ class TabManager extends EventEmitter {
       if (!this.recentGesture(wc) || this.popupGesture.get(wc.id) === gesture) { this.emit('popup-blocked', tabId, url); return { action: 'deny' }; }
       this.popupGesture.set(wc.id, gesture);
       if (popup) return { action: 'allow', overrideBrowserWindowOptions: this.popupOptions() };
-      this.emit('open-tab', { url, isPrivate: !!tab?.isPrivate, select: true });
+      this.emit('open-tab', { url, isPrivate: !!tab?.isPrivate, select: true, opener: tabId });
       return { action: 'deny' };
     });
     wc.on('did-create-window', (win) => this.wirePopup(win, tabId));
@@ -551,6 +554,8 @@ class TabManager extends EventEmitter {
     wc.on('ipc-message', (e, channel, data) => {
       // Formulaires de connexion : seul le cadre principal est écouté (FORMS.md §2.1), message traité comme donnée.
       if (channel === 'qafila:forms') { if (e.senderFrame === wc.mainFrame && typeof data === 'string' && data.length < 65536) this.emit('forms', tabId, wc, data); return; }
+      // Page de démarrage : favoris rangés à la souris (main/start-arrange.js). Seulement depuis la page data: affichée.
+      if (channel === 'qafila:start') { if (e.senderFrame === wc.mainFrame && wc.getURL().startsWith('data:text/html') && typeof data === 'string' && data.length < 2048) this.arrangeStart(data); return; }
       if (channel === 'qafila:page:info') this.onPageInfo(tabId, wc, data || {});
       else if (channel === 'qafila:page:scroll') {
         const n = (v) => (Number.isFinite(Number(v)) ? Math.max(-1e7, Math.min(1e7, Number(v))) : 0);
@@ -756,7 +761,15 @@ class TabManager extends EventEmitter {
 
   // ----- Navigation -----
   load(tabId, url) { this.ensure(tabId); this.open(tabId, url); }
-  back(tabId) { const wc = this.contents(tabId); if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); }
+  back(tabId) {
+    const wc = this.contents(tabId);
+    if (wc?.navigationHistory.canGoBack()) { wc.navigationHistory.goBack(); return; }
+    // Première page d'un onglet ouvert par un lien : retour à l'onglet d'origine (comme Safari et Chrome sur mobile).
+    const from = this.openers.get(tabId);
+    if (from && this.store.tabs.some((x) => x.id === from)) { this.openers.delete(tabId); this.emit('back-to-opener', tabId, from); }
+  }
+  /** « Précédent » possible : historique de la page, ou onglet ouvert par un lien d'un onglet encore ouvert. */
+  canBack(tabId, live) { const from = this.openers.get(tabId); return !!live?.canGoBack || (!!from && this.store.tabs.some((x) => x.id === from)); }
   forward(tabId) { const wc = this.contents(tabId); if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); }
   reload(tabId) {
     const wc = this.contents(tabId);
@@ -954,6 +967,24 @@ class TabManager extends EventEmitter {
   }
 
   /** Les favoris changent : les pages de démarrage ouvertes les reflètent. */
+  /** Rangement depuis la page de démarrage : mêmes règles que la barre de favoris (bar.js installBarDrag). */
+  arrangeStart(raw) {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    const s = (v) => (typeof v === 'string' ? v.slice(0, 64) : '');
+    const id = s(m.id); if (!id) return;
+    const st = this.store;
+    if (m.op === 'into') st.moveItem('bookmark', id, s(m.folder) || null);
+    else if (m.op === 'merge') {
+      const other = st.bookmarks.find((b) => b.id === s(m.with)); if (!other || other.id === id) return;
+      const f = st.addFolder(this.t()('bm_new_folder_name'), other.folder || null);
+      const fid = typeof f === 'string' ? f : f?.id;
+      if (!fid) return;
+      st.moveItem('bookmark', other.id, fid); st.moveItem('bookmark', id, fid);
+    } else if (m.op === 'place') { st.placeBefore(m.kind === 'f' ? 'folder' : 'bookmark', id, s(m.ref), m.after === true); return; }
+    else return;
+    this.refreshStartPages();
+  }
+
   refreshStartPages() {
     for (const [id, v] of this.views) { const tab = this.store.tabs.find((x) => x.id === id); if (tab && !tab.url) this.loadStartPage(v.webContents); }
   }

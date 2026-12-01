@@ -157,13 +157,13 @@ function startPage({ dark, bg = null, bookmarks = [], folders = [], title = 'Qaf
     const style = ic.bg ? ` style="background:${escape(ic.bg)}"` : '';
     return `<span class="${mini ? 'mi' : 'ic'}${ic.fill ? ' fill' : ''}"${style}><img src="${escape(ic.url)}" alt=""></span>`;
   };
-  const tile = (b) => `<a class="tile" href="${escape(b.url)}" title="${escape(b.title)}">${face(b)}<span class="t">${escape(b.title)}</span></a>`;
+  const tile = (b) => `<a class="tile" data-k="b" data-id="${escape(b.id)}" href="${escape(b.url)}" title="${escape(b.title)}">${face(b)}<span class="t">${escape(b.title)}</span></a>`;
   const inside = (fid) => { const out = new Set([fid]); let grew = true; while (grew) { grew = false; for (const f of folders) if (f.parent && out.has(f.parent) && !out.has(f.id)) { out.add(f.id); grew = true; } } return out; };
   const folderTile = (f) => {
     const set = inside(f.id);
     const marks = bookmarks.filter((b) => set.has(b.folder)).slice(0, 4);
     const minis = marks.map((b) => face(b, true)).join('') + '<span class="mi empty"></span>'.repeat(Math.max(0, 4 - marks.length));
-    return `<a class="tile" href="#f-${escape(f.id)}" title="${escape(f.name)}"><span class="ic fold">${minis}</span><span class="t">${escape(f.name)}</span></a>`;
+    return `<a class="tile" data-k="f" data-id="${escape(f.id)}" href="#f-${escape(f.id)}" title="${escape(f.name)}"><span class="ic fold">${minis}</span><span class="t">${escape(f.name)}</span></a>`;
   };
   const rootFolders = folders.filter((f) => !f.parent || !ids.has(f.parent));
   const rootMarks = bookmarks.filter((b) => !b.folder || !ids.has(b.folder));

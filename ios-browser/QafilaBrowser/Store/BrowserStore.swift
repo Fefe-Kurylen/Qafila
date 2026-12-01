@@ -161,7 +161,13 @@ final class BrowserStore: ObservableObject {
         let web = tabManager.webView(for: tab.id)
         haptic(.light)
         switch action {
-        case .back: web.goBack()
+        case .back:
+            if web.canGoBack { web.goBack() }
+            else if let from = tabManager.openers[tab.id], tabs.contains(where: { $0.id == from }) {
+                // Première page d'un onglet ouvert par un lien : retour à l'onglet d'origine (comme Safari).
+                tabManager.openers[tab.id] = nil
+                close(tabID: tab.id); selectedTabID = from
+            }
         case .forward: web.goForward()
         case .reload: if tabManager.loadState.loading.contains(tab.id) { web.stopLoading() } else { web.reload() }
         case .stop: web.stopLoading()

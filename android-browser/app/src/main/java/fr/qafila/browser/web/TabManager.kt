@@ -134,7 +134,16 @@ class TabManager(private val context: Context, private val store: BrowserStore, 
         readerActive.update { it - id }
         if (existed) { applySettings(id, url); w.loadUrl(url) }
     }
-    fun goBack(id: String) = views[id]?.let { if (it.canGoBack()) it.goBack() }
+    /** Onglet ouvert par un lien (target=_blank) → onglet d'origine : « Précédent » sur sa première page y revient. */
+    val openers = mutableMapOf<String, String>()
+    fun hasOpener(id: String) = openers[id]?.let { o -> store.tabs.any { it.id == o } } == true
+    fun goBack(id: String) {
+        val v = views[id]
+        if (v != null && v.canGoBack()) { v.goBack(); return }
+        val from = openers.remove(id) ?: return
+        if (store.tabs.none { it.id == from }) return
+        store.close(id); store.select(from)
+    }
     fun goForward(id: String) = views[id]?.let { if (it.canGoForward()) it.goForward() }
     fun reload(id: String) = views[id]?.reload()
     fun stop(id: String) = views[id]?.stopLoading()
@@ -355,7 +364,11 @@ class TabManager(private val context: Context, private val store: BrowserStore, 
             // target=_blank : on récupère l'URL via une WebView temporaire puis on ouvre un nouvel onglet.
             val temp = WebView(view.context)
             temp.webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { store.newTab(url = r.url.toString(), isPrivate = store.selectedTab?.isPrivate ?: false); temp.destroy(); return true }
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                    store.newTab(url = r.url.toString(), isPrivate = store.selectedTab?.isPrivate ?: false)
+                    store.selectedTab?.id?.let { if (it != id) openers[it] = id }
+                    temp.destroy(); return true
+                }
             }
             (resultMsg?.obj as? WebView.WebViewTransport)?.webView = temp
             resultMsg?.sendToTarget()

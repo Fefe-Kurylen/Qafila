@@ -27,6 +27,14 @@ if (/(^|\.)(google\.com|youtube\.com)$/.test(location.hostname) && !/^accounts\.
   } catch { /* window.chrome déjà présent */ }
 }
 
+// Page de démarrage (data:, la seule page data: de premier niveau qu'un onglet puisse afficher) : passerelle pour
+// ranger les favoris à la souris, visible SEULEMENT dans le monde isolé du script main/start-arrange.js (monde 4714).
+if (location.protocol === 'data:') {
+  try {
+    contextBridge.exposeInIsolatedWorld(4714, '__qafilaStart', { post: (msg) => { if (typeof msg === 'string' && msg.length < 2048) ipcRenderer.send('qafila:start', msg); } });
+  } catch { /* monde indisponible */ }
+}
+
 // Remplissage des mots de passe : passerelle vers le processus principal, visible SEULEMENT dans le monde isolé du
 // script des formulaires (main/autofill.js, monde 4712). La page elle-même ne la voit pas.
 try {

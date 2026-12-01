@@ -264,10 +264,10 @@ final class TabManager: NSObject, ObservableObject {
         let icons = store?.settings.favoritesStyle != .letters
         // Icônes pour les 80 premiers favoris (page légère) ; les suivants, plus rarement vus, gardent leur initiale.
         let marks = (store?.bookmarks ?? []).prefix(300).enumerated().map { i, b in
-            StartPage.Mark(title: b.title, url: b.url.absoluteString, icon: icons && i < 80 ? startIcon(for: b.url.host) : nil, folder: b.folder)
+            StartPage.Mark(id: b.id, title: b.title, url: b.url.absoluteString, icon: icons && i < 80 ? startIcon(for: b.url.host) : nil, folder: b.folder)
         }
         let folders = (store?.folders ?? []).map { StartPage.Folder(id: $0.id, name: $0.name, parent: $0.parent) }
-        web.loadHTMLString(StartPage.html(dark: store?.isDarkScheme ?? false, bookmarks: Array(marks), folders: folders, iconGrid: icons), baseURL: nil)
+        web.loadHTMLString(StartPage.html(dark: store?.isDarkScheme ?? false, bookmarks: Array(marks), folders: folders, iconGrid: icons, token: startToken), baseURL: nil)
     }
 
     /// Une icône de favori vient d'arriver : les pages de démarrage ouvertes sont redessinées (une fois, un peu plus tard).
@@ -401,6 +401,12 @@ final class TabManager: NSObject, ObservableObject {
     private func tabID(for web: WKWebView) -> UUID? { views.first { $0.value === web }?.key }
     /// Passage en HTTPS : sites déjà basculés (et quand), et sites qui ne fonctionnent qu'en http.
     fileprivate var upgradedHosts: [String: Date] = [:]
+    /// Onglet ouvert par un lien (target=_blank, window.open) → onglet d'origine : « Précédent » sur sa première page
+    /// ferme l'onglet et revient à la page d'origine, comme Safari.
+    var openers: [UUID: UUID] = [:]
+    /// Jeton de la page de démarrage : seuls les messages qui le portent peuvent ranger les favoris (une autre page
+    /// about:blank ouverte par un site ne le connaît pas).
+    let startToken = UUID().uuidString
     fileprivate var httpOnlyHosts: Set<String> = []
 }
 
@@ -488,6 +494,7 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
         addPullToRefresh(web)
         var tab = BrowserTab(isPrivate: isPrivate)
         tab.url = navigationAction.request.url
+        if let from = tabID(for: webView) { openers[tab.id] = from }
         views[tab.id] = web
         observe(web, id: tab.id)
         store.tabs.append(tab)
@@ -515,6 +522,15 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let body = message.body as? [String: Any], body["type"] as? String == "start" {
+            guard body["token"] as? String == startToken, message.frameInfo.isMainFrame, let web = message.webView else { return }
+            arrangeFavorites(body)
+            // Déplacement : la page a déjà bougé la tuile. Dossier créé ou rempli : pages de démarrage redessinées.
+            if body["op"] as? String != "place" {
+                for (id, w) in views where w === web || store?.tabs.first(where: { $0.id == id })?.url == nil { loadStartPage(w) }
+            }
+            return
+        }
         guard let body = message.body as? [String: Any], body["type"] as? String == "pageInfo",
               let web = message.webView, let id = tabID(for: web) else { return }
         let minutes = body["minutes"] as? Int ?? 0
@@ -526,6 +542,35 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
             store.siteThemeColor = Color(hex: color)
         }
         fetchFavicon(icon, host: web.url?.host, id: id)
+    }
+
+    /// Favoris rangés depuis la page de démarrage (appui long puis glisser) : avant / après un élément du même type,
+    /// dans un dossier, ou deux favoris réunis dans un nouveau dossier.
+    private func arrangeFavorites(_ m: [String: Any]) {
+        guard let store, let id = (m["id"] as? String).flatMap(UUID.init) else { return }
+        switch m["op"] as? String {
+        case "into":
+            if let f = (m["folder"] as? String).flatMap(UUID.init) { store.move(id, to: f) }
+        case "merge":
+            guard let other = (m["with"] as? String).flatMap(UUID.init), let b = store.bookmarks.first(where: { $0.id == other }) else { return }
+            let f = store.addFolder(L("Dossier"), parent: b.folder)
+            store.move(other, to: f); store.move(id, to: f)
+        case "place":
+            guard let ref = (m["ref"] as? String).flatMap(UUID.init) else { return }
+            let after = m["after"] as? Bool ?? false
+            if m["kind"] as? String == "f" {
+                guard let i = store.folders.firstIndex(where: { $0.id == id }) else { return }
+                let item = store.folders.remove(at: i)
+                guard let j = store.folders.firstIndex(where: { $0.id == ref }) else { store.folders.insert(item, at: i); return }
+                store.folders.insert(item, at: after ? j + 1 : j)
+            } else {
+                guard let i = store.bookmarks.firstIndex(where: { $0.id == id }) else { return }
+                let item = store.bookmarks.remove(at: i)
+                guard let j = store.bookmarks.firstIndex(where: { $0.id == ref }) else { store.bookmarks.insert(item, at: i); return }
+                store.bookmarks.insert(item, at: after ? j + 1 : j)
+            }
+        default: break
+        }
     }
 
     func fetchFavicon(_ icon: String, host: String?, id: UUID) {

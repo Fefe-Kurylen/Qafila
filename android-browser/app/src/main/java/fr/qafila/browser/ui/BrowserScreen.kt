@@ -164,7 +164,7 @@ fun BrowserScreen(store: BrowserStore) {
     // Retour système au premier niveau : l'application passe en arrière-plan sans être détruite (les onglets restent chargés).
     BackHandler(enabled = !editing && !showMenu && !showFind) { context.findActivity()?.moveTaskToBack(true) }
     // Retour système : saisie → menu → page précédente.
-    BackHandler(enabled = tab != null && navStates[tab.id]?.canBack == true && !editing && !showMenu) { tab?.let { store.tabManager.goBack(it.id) } }
+    BackHandler(enabled = tab != null && (navStates[tab.id]?.canBack == true || store.tabManager.hasOpener(tab.id)) && !editing && !showMenu) { tab?.let { store.tabManager.goBack(it.id) } }
     BackHandler(enabled = showFind && !editing && !showMenu) { showFind = false; tab?.let { store.tabManager.clearFind(it.id) } }
     BackHandler(enabled = editing) { store.isEditingAddress.value = false }
     BackHandler(enabled = showMenu) { store.showMenu.value = false }
@@ -223,7 +223,7 @@ fun BrowserScreen(store: BrowserStore) {
     }
     val data = ChromeData(
         url = tab?.url, host = tab?.hostOrNull, title = tab?.uiTitle() ?: "", readLabel = tab?.let { readingLabel(it.readingMinutes) }, favicon = icons[store.tabManager.favicons.keyOf(tab?.url)],
-        isPrivate = tab?.isPrivate == true, tabCount = state.tabs.count { it.isPrivate == (tab?.isPrivate == true) }, canBack = n?.canBack == true, canForward = n?.canForward == true,
+        isPrivate = tab?.isPrivate == true, tabCount = state.tabs.count { it.isPrivate == (tab?.isPrivate == true) }, canBack = n?.canBack == true || (tab != null && store.tabManager.hasOpener(tab.id)), canForward = n?.canForward == true,
         loading = n?.loading == true, progress = n?.progress ?: 1f, active = active,
     )
     fun startEdit() { store.expandBar(); store.showMenu.value = false; store.isEditingAddress.value = true }
