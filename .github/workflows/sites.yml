@@ -49,9 +49,16 @@ jobs:
                    "reddit|https://www.reddit.com/" "ameli|https://www.ameli.fr/" "youtube-video|https://www.youtube.com/watch?v=jNQXAC9IVRw"; do
             n="${s%%|*}"; u="${s#*|}"
             "$C" --headless=new --disable-gpu --window-size=1024,570 --virtual-time-budget=15000 --lang=fr-FR \
-              --user-data-dir="$RUNNER_TEMP/chrome-$n" --screenshot="test-results/sites/chrome/$n.png" "$u" >/dev/null 2>&1 || true
+              --user-data-dir="$RUNNER_TEMP/chrome-$n" --screenshot="$(cygpath -w "$PWD/test-results/sites/chrome/$n.png")" "$u" >/dev/null 2>&1 || true
             "$C" --headless=new --disable-gpu --virtual-time-budget=15000 --user-data-dir="$RUNNER_TEMP/chrome-$n" --dump-dom "$u" 2>/dev/null \
               | python -c "import sys,re;t=re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',sys.stdin.read(),flags=re.S);t=' '.join(t.split());print('$n', len(t), t[:160])" || true
+          done
+      - name: Témoin Electron sans réglages Qafila
+        if: always()
+        shell: bash
+        run: |
+          for s in "youtube-video|https://www.youtube.com/watch?v=jNQXAC9IVRw" "gmail|https://mail.google.com" "leboncoin|https://www.leboncoin.fr/"; do
+            timeout 60 npx electron test/vanilla-site.cjs "${s%%|*}" "${s#*|}" || true
           done
       - uses: actions/upload-artifact@v4
         if: always()
