@@ -423,10 +423,13 @@ class BrowserStore(app: Application) : AndroidViewModel(app) {
             .map { it.copy(tabs = it.tabs.filterNot { t -> t.isPrivate }) }   // les onglets privés ne survivent pas au redémarrage
             .map { st ->
                 // Défauts version 3 : barre d'adresse façon Safari (une ligne, nom du site en gras) à la place de la carte.
-                if (st.settings.defaultsVersion >= 3) st
+                if (st.settings.defaultsVersion >= 4) st
                 else st.copy(settings = st.settings.copy(
-                    addressStyle = if (st.settings.addressStyle == AddressStyle.CARD) AddressStyle.SAFARI else st.settings.addressStyle,
-                    defaultsVersion = 3,
+                    addressStyle = if (st.settings.defaultsVersion < 3 && st.settings.addressStyle == AddressStyle.CARD) AddressStyle.SAFARI else st.settings.addressStyle,
+                    // Version 4 : menu simplifié, si l'ancien menu par défaut n'avait pas été modifié.
+                    toolbar = if (st.settings.toolbar.menu.map { it.action } == ToolbarConfig.previousDefaultMenuActions)
+                        st.settings.toolbar.copy(menu = ToolbarConfig.defaultMenu()) else st.settings.toolbar,
+                    defaultsVersion = 4,
                 ))
             }
             .getOrElse {

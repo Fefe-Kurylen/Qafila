@@ -126,6 +126,16 @@ struct ToolbarConfig: Codable, Equatable {
         // Comme Quiche : tuiles « Nouvel onglet / Onglet privé », lignes d'actions, fermetures en rouge,
         // tuiles « Rechercher / Onglets / Partager », puis la navigation.
         // Léger, comme Quiche : le reste (bloqueur, lecteur, version bureau…) s'ajoute dans l'éditeur.
+        // Simplifié le 01/12/2026 (demande de Félix) : précédent, suivant, actualiser et onglets sont déjà dans la barre,
+        // le mode sombre dans les styles, fermer les onglets dans l'écran des onglets.
+        return [s(.newTab, label: false), s(.newPrivateTab, label: false), s(.share, label: false), s(.separator),
+                s(.bookmarks), s(.history), s(.find), s(.separator),
+                s(.settings)]
+    }()
+
+    /// Ancien menu standard (jusqu'au 30/11/2026) : remplacé par le nouveau s'il n'avait jamais été modifié.
+    static let previousStandardMenu: [ToolbarSlot] = {
+        func s(_ a: ToolbarAction, label: Bool = true) -> ToolbarSlot { ToolbarSlot(action: a, showsLabel: label) }
         return [s(.newTab, label: false), s(.newPrivateTab, label: false), s(.separator),
                 s(.history), s(.bookmarks), s(.darkMode), s(.separator),
                 s(.closeTab), s(.closeAllTabs), s(.separator),

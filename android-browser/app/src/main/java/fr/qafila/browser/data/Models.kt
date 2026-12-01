@@ -91,11 +91,18 @@ data class ToolbarConfig(val bar: List<ToolbarSlot>, val menu: List<ToolbarSlot>
          * fermetures en rouge, puis deux rangées de tuiles. Le reste (bloqueur, assombrir, lecteur…) s'ajoute dans l'éditeur.
          */
         fun defaultMenu(): List<ToolbarSlot> = listOf(
-            s(ToolbarAction.NEW_TAB, label = false), s(ToolbarAction.NEW_PRIVATE_TAB, label = false), SEP,
-            s(ToolbarAction.HISTORY), s(ToolbarAction.BOOKMARKS), s(ToolbarAction.DARK_MODE), SEP,
-            s(ToolbarAction.CLOSE_TAB), s(ToolbarAction.CLOSE_ALL_TABS), SEP,
-            s(ToolbarAction.FIND, label = false), s(ToolbarAction.TABS, label = false), s(ToolbarAction.SHARE, label = false), SEP,
-            s(ToolbarAction.BACK, label = false), s(ToolbarAction.FORWARD, label = false), s(ToolbarAction.RELOAD, label = false), s(ToolbarAction.SETTINGS, label = false),
+            s(ToolbarAction.NEW_TAB, label = false), s(ToolbarAction.NEW_PRIVATE_TAB, label = false), s(ToolbarAction.SHARE, label = false), SEP,
+            s(ToolbarAction.BOOKMARKS), s(ToolbarAction.HISTORY), s(ToolbarAction.FIND), SEP,
+            s(ToolbarAction.SETTINGS),
+        )
+
+        /** Ancien menu par défaut (jusqu'au 30/11/2026) : remplacé par le nouveau s'il n'avait jamais été modifié. */
+        val previousDefaultMenuActions = listOf(
+            ToolbarAction.NEW_TAB, ToolbarAction.NEW_PRIVATE_TAB, ToolbarAction.SEPARATOR,
+            ToolbarAction.HISTORY, ToolbarAction.BOOKMARKS, ToolbarAction.DARK_MODE, ToolbarAction.SEPARATOR,
+            ToolbarAction.CLOSE_TAB, ToolbarAction.CLOSE_ALL_TABS, ToolbarAction.SEPARATOR,
+            ToolbarAction.FIND, ToolbarAction.TABS, ToolbarAction.SHARE, ToolbarAction.SEPARATOR,
+            ToolbarAction.BACK, ToolbarAction.FORWARD, ToolbarAction.RELOAD, ToolbarAction.SETTINGS,
         )
 
         fun preset(p: Preset): ToolbarConfig = when (p) {

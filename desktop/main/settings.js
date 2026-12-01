@@ -126,9 +126,13 @@ function validateToolbar(v) {
   const fix = (list, inMenu) => (Array.isArray(list) ? list : [])
     .filter((s) => s && ids.has(s.action) && (!inMenu || (s.action !== 'menu' && s.action !== 'address')))
     .map((s) => slot(s.action, enums.ButtonSize.values.includes(s.size) ? s.size : 'medium', s.showsLabel !== false));
+  // Ancien menu par défaut jamais modifié → nouveau menu simplifié (01/12/2026).
+  let menu = fix(v.menu, true);
+  const sig = (l) => l.map((x) => x.action + (x.showsLabel ? '' : ':tile')).join(',');
+  if ((contract.toolbarActions().previousDefaultMenus || []).some((old) => old.join(',') === sig(menu))) menu = contract.toolbarActions().defaultMenu.map(menuEntry);
   return {
     bar: fix(v.bar, false),
-    menu: fix(v.menu, true),
+    menu,
     style: enums.ToolbarStyle.values.includes(v.style) ? v.style : 'floating',
     position: enums.ToolbarPosition.values.includes(v.position) ? v.position : 'top',
     preset: typeof v.preset === 'string' ? v.preset : undefined,

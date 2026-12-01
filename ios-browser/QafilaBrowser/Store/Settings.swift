@@ -365,7 +365,7 @@ struct Settings: Codable, Equatable {
     var suspendTabsInLowPower: Bool = true
     /// Version des réglages par défaut : à chaque nouvelle série de défauts, les anciens réglages sont adaptés une fois.
     var defaultsVersion: Int = Settings.currentDefaults
-    static let currentDefaults = 3
+    static let currentDefaults = 4
 
     var ui: CGFloat { interfaceSize.scale }
     /// Style prêt en cours, ou nil si des réglages fins l'ont modifié.
@@ -423,6 +423,8 @@ extension Settings {
         }
         // Version 3 : barre d'adresse façon Safari (une ligne, nom du site en gras, capsule sombre) par défaut.
         if version < 3, addressStyle == .card { addressStyle = .safari }
+        // Version 4 : menu simplifié, si l'ancien menu standard n'avait pas été modifié.
+        if version < 4, toolbar.menu.map(\.action) == ToolbarConfig.previousStandardMenu.map(\.action) { toolbar.menu = ToolbarConfig.standardMenu }
         defaultsVersion = Settings.currentDefaults
     }
 }

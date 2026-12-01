@@ -77,11 +77,12 @@
   ],
 
   "defaultMenu": [
-    "newTab:tile", "newPrivateTab:tile", "separator",
-    "history", "bookmarks", "darkMode", "separator",
-    "closeTab", "closeAllTabs", "separator",
-    "find:tile", "tabs:tile", "share:tile", "separator",
-    "back:tile", "forward:tile", "reload:tile", "settings:tile"
+    "newTab:tile", "newPrivateTab:tile", "share:tile", "separator",
+    "bookmarks", "history", "find", "separator",
+    "settings"
+  ],
+  "previousDefaultMenus": [
+    ["newTab:tile", "newPrivateTab:tile", "separator", "history", "bookmarks", "darkMode", "separator", "closeTab", "closeAllTabs", "separator", "find:tile", "tabs:tile", "share:tile", "separator", "back:tile", "forward:tile", "reload:tile", "settings:tile"]
   ],
 
   "presets": [
