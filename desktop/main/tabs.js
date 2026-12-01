@@ -879,7 +879,12 @@ class TabManager extends EventEmitter {
     if (!e.isMainFrame || !follow(e.url)) return;
     e.preventDefault();
     const url = e.url;
-    setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(url).catch(() => {}); });
+    // Rechargement une fois la navigation annulée terminée (sinon l'annulation l'emporte et l'onglet reste sur la
+    // page précédente).
+    let done = false;
+    const go = () => { if (done || wc.isDestroyed()) return; done = true; wc.loadURL(url).catch(() => {}); };
+    wc.once('did-stop-loading', () => setTimeout(go, 0));
+    setTimeout(go, 600);
   }
 
   useElectronIdentity(wc) {

@@ -116,6 +116,7 @@ try {
       bodyPos: s.position, bodyOverflow: s.overflowY, insecure: /(navigateur|browser).{0,40}(n'est peut-être pas sécurisé|may not be secure|not supported|non compatible|pas compatible|unsupported)/i.test(txt) };
   })()`;
 
+  let prevURL = '';
   for (const [name, url] of SITES) {
     if (only.length && !only.includes(name)) continue;
     const r = { name, url };
@@ -123,7 +124,13 @@ try {
       await chrome.ev(`window.qafila.tabs.navigate(${JSON.stringify(url)})`);
       await sleep(11000);
       const host = new URL(url).hostname.replace(/^www\./, '').split('.').slice(-2).join('.');
-      const t = await pageTarget(host);
+      // Page cible : celle du domaine demandé, sinon la page affichée après une redirection vers un autre domaine
+      // (différente de la page du site précédent ; sinon la navigation a échoué).
+      const t = (await pageTarget(host)) || await (async () => {
+        const all = await fetch(`http://127.0.0.1:${port}/json`).then((x) => x.json()).catch(() => []);
+        return all.filter((x) => x.type === 'page' && /^https?:/.test(x.url) && x.url !== prevURL).pop();
+      })();
+      prevURL = t ? t.url : prevURL;
       if (!t) throw new Error('page introuvable');
       const p = await connect(t.webSocketDebuggerUrl);
       Object.assign(r, await p.ev(measure));
