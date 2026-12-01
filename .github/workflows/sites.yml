@@ -38,6 +38,21 @@ jobs:
           if [ -z "$SITES_ONLY" ] && [ -n "$F" ]; then export SITES_ONLY="${F%% *}"; [ "${F#* }" = "deep" ] && export SITES_DEEP=1; fi
           node test/sites-e2e.mjs
         timeout-minutes: 30
+      - name: Témoin Google Chrome (même machine, même adresse IP)
+        if: always()
+        shell: bash
+        # Si Chrome lui-même est bloqué (anti-robot), le blocage vient de l'adresse IP du serveur, pas de Qafila.
+        run: |
+          C="/c/Program Files/Google/Chrome/Application/chrome.exe"
+          mkdir -p test-results/sites/chrome
+          for s in "leboncoin|https://www.leboncoin.fr/" "fnac|https://www.fnac.com/" "paypal|https://www.paypal.com/fr/home" \
+                   "reddit|https://www.reddit.com/" "ameli|https://www.ameli.fr/" "youtube-video|https://www.youtube.com/watch?v=jNQXAC9IVRw"; do
+            n="${s%%|*}"; u="${s#*|}"
+            "$C" --headless=new --disable-gpu --window-size=1024,570 --virtual-time-budget=15000 --lang=fr-FR \
+              --user-data-dir="$RUNNER_TEMP/chrome-$n" --screenshot="test-results/sites/chrome/$n.png" "$u" >/dev/null 2>&1 || true
+            "$C" --headless=new --disable-gpu --virtual-time-budget=15000 --user-data-dir="$RUNNER_TEMP/chrome-$n" --dump-dom "$u" 2>/dev/null \
+              | python -c "import sys,re;t=re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',sys.stdin.read(),flags=re.S);t=' '.join(t.split());print('$n', len(t), t[:160])" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
