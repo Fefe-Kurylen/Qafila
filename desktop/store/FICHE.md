@@ -285,3 +285,11 @@ Qafila متصفح سريع وخاص وقابل للتخصيص بالكامل ل�
 - 🇪🇸 Barra de marcadores: arrastra un marcador para moverlo, sobre otro para crear una carpeta con ambos, o sobre una carpeta para guardarlo dentro.
 - 🇩🇪 Lesezeichenleiste: Lesezeichen ziehen, um es zu verschieben, auf ein anderes, um einen Ordner mit beiden zu erstellen, oder auf einen Ordner, um es dort abzulegen.
 - 🇸🇦 شريط الإشارات المرجعية: اسحب إشارة لنقلها، أو أفلتها على أخرى لإنشاء مجلد يضمهما، أو على مجلد لوضعها داخله.
+
+## 📝 Notes de version 1.0.0
+
+- 🇫🇷 4 styles prêts et très différents (Verre flottant, Classique, Minimal, Contraste) ; favoris rangés directement sur la page d'accueil ; « Précédent » revient à l'onglet d'origine ; Gmail et de nombreux sites s'ouvrent mieux (connexions, questionnaires, pages qui ne défilaient plus).
+- 🇬🇧 4 ready-made, very different styles (Floating glass, Classic, Minimal, Contrast); arrange bookmarks right on the start page; Back returns to the tab you came from; Gmail and many sites open better (sign-ins, forms, pages that no longer scrolled).
+- 🇪🇸 4 estilos listos y muy distintos (Cristal flotante, Clásico, Mínimo, Contraste); ordena los marcadores en la página de inicio; Atrás vuelve a la pestaña de origen; Gmail y muchos sitios se abren mejor (inicios de sesión, formularios, páginas que no se desplazaban).
+- 🇩🇪 4 fertige, deutlich verschiedene Stile (Schwebendes Glas, Klassisch, Minimal, Kontrast); Lesezeichen direkt auf der Startseite ordnen; Zurück führt zum Ursprungstab; Gmail und viele Websites öffnen sich besser (Anmeldungen, Formulare, Seiten, die nicht mehr scrollten).
+- 🇸🇦 4 أنماط جاهزة ومختلفة جدًا (زجاج عائم، كلاسيكي، بسيط، تباين)؛ ترتيب الإشارات المرجعية مباشرة في صفحة البداية؛ زر الرجوع يعيدك إلى علامة التبويب الأصلية؛ فتح أفضل لـ Gmail ولمواقع كثيرة (تسجيل الدخول، الاستبيانات، الصفحات التي لم تعد تتمرر).
