@@ -103,7 +103,9 @@ try {
   const pageTarget = async (want) => {
     const all = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).catch(() => []);
     const pages = all.filter((t) => t.type === 'page' && !t.url.includes('renderer/') && !t.url.startsWith('devtools') && !t.url.startsWith('chrome-extension'));
-    return pages.find((t) => want && t.url.includes(want)) || pages[pages.length - 1];
+    // Pas de repli sur une autre page : si l'adresse voulue n'est pas affichée, la navigation a échoué (ex. Gmail resté
+    // sur la page précédente).
+    return want ? pages.find((t) => t.url.includes(want)) : pages[pages.length - 1];
   };
 
   const measure = `(() => {

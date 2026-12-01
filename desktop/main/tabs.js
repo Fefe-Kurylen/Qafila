@@ -9,7 +9,9 @@ function acceptLanguages() {
   const lang = (app.commandLine.getSwitchValue('lang') || 'fr').trim();
   const primary = lang.split('-')[0];
   const list = [lang, primary !== lang ? primary : null, primary !== 'en' ? 'en' : null].filter(Boolean);
-  return list.map((l, i) => (i ? `${l};q=${(0.9 - (i - 1) * 0.1).toFixed(1)}` : l)).join(',');
+  // Liste simple : Chromium ajoute lui-même les « ;q= » (les ajouter ici donnait « fr;q=0.9;q=0.9 », un en-tête
+  // mal formé que des protections anti-robot (Microsoft / Outlook, Akamai…) refusent).
+  return list.join(',');
 }
 const { SitePermissions } = require('./permissions');
 const path = require('node:path');
@@ -414,7 +416,7 @@ class TabManager extends EventEmitter {
     wc.on('did-start-loading', () => update({ loading: true, progress: 0.1 }));
     wc.on('did-stop-loading', () => { update({ loading: false, progress: 1 }); navState(); this.emit('glass', tabId); });
     const follow = (url) => this.followGoogleLogin(wc, url, () => this.applyUserAgent(tabId));
-    wc.on('will-redirect', (e) => { if (e.isMainFrame) follow(e.url); });
+    wc.on('will-redirect', (e) => this.redirectIdentity(wc, e, follow));
     wc.on('did-start-navigation', (e) => {
       const { isMainFrame, isSameDocument, initiator, url } = e;
       if (!isMainFrame || isSameDocument) return;
@@ -581,7 +583,7 @@ class TabManager extends EventEmitter {
     // Fenêtre de connexion (« Se connecter avec Google ») : même identité Chrome que les onglets.
     this.setIdentity(wc, this.userAgent);
     const follow = (url) => this.followGoogleLogin(wc, url, () => this.setIdentity(wc, this.userAgent));
-    wc.on('will-redirect', (e) => { if (e.isMainFrame) follow(e.url); });
+    wc.on('will-redirect', (e) => this.redirectIdentity(wc, e, follow));
     wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) follow(e.url); });
     wc.on('will-navigate', (e) => {
       follow(e.url);
@@ -848,10 +850,23 @@ class TabManager extends EventEmitter {
    * en quittant ces pages, l'identité habituelle revient (`restore`).
    */
   followGoogleLogin(wc, url, restore) {
-    if (!wc || wc.isDestroyed()) return;
+    if (!wc || wc.isDestroyed()) return false;
     const current = this.identity.get(wc.id);
-    if (isGoogleLogin(url)) { if (current === 'chrome') this.useElectronIdentity(wc); }
-    else if (current === 'electron' && /^https?:/.test(url)) { this.identity.delete(wc.id); restore(); }
+    if (isGoogleLogin(url)) { if (current === 'chrome') { this.useElectronIdentity(wc); return true; } }
+    else if (current === 'electron' && /^https?:/.test(url)) { this.identity.delete(wc.id); restore(); return true; }
+    return false;
+  }
+
+  /**
+   * Redirection vers (ou depuis) une page de connexion de Google : changer d'identité PENDANT la redirection
+   * annulait la navigation (Gmail → accounts.google.com restait sur la page de démarrage ; retour vers Gmail après
+   * la connexion perdu). La redirection est donc arrêtée, l'identité changée, puis l'adresse rechargée.
+   */
+  redirectIdentity(wc, e, follow) {
+    if (!e.isMainFrame || !follow(e.url)) return;
+    e.preventDefault();
+    const url = e.url;
+    setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(url).catch(() => {}); });
   }
 
   useElectronIdentity(wc) {

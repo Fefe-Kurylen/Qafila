@@ -1,0 +1,74 @@
+[
+  {
+    "name": "google",
+    "url": "https://www.google.com/search?q=boulangerie+arles&sei=LIQOa7GoN8XpmLQP5PTniAE",
+    "title": "boulangerie arles - Google Search",
+    "text": 3630,
+    "visible": 387,
+    "scrollY": 0,
+    "scrollH": 2523,
+    "bodyPos": "relative",
+    "bodyOverflow": "visible",
+    "insecure": false,
+    "ok": true
+  },
+  {
+    "name": "gmail",
+    "url": "https://www.google.com/search?q=boulangerie+arles&sei=LIQOa7GoN8XpmLQP5PTniAE",
+    "title": "boulangerie arles - Google Search",
+    "text": 3630,
+    "visible": 387,
+    "scrollY": 0,
+    "scrollH": 2523,
+    "bodyPos": "relative",
+    "bodyOverflow": "visible",
+    "insecure": false,
+    "ok": true
+  },
+  {
+    "name": "outlook",
+    "url": "https://outlook.live.com/mail/",
+    "ok": false
+  },
+  {
+    "name": "yahoo-mail",
+    "url": "https://login.yahoo.com/",
+    "title": "Sign in | Yahoo",
+    "text": 174,
+    "visible": 55,
+    "scrollY": 0,
+    "scrollH": 1088,
+    "bodyPos": "static",
+    "bodyOverflow": "visible",
+    "insecure": false,
+    "ok": true
+  },
+  {
+    "name": "login-google",
+    "url": "https://accounts.google.com/v3/signin/identifier?flowName=WebLiteSignIn&flowEntry=ServiceLogin&dsh=S221877117:1796113517198877",
+    "title": "Sign in - Google Accounts",
+    "text": 1034,
+    "visible": 56,
+    "scrollY": 0,
+    "scrollH": 710,
+    "bodyPos": "relative",
+    "bodyOverflow": "visible",
+    "insecure": false,
+    "reply": "Se connecter\n\nUtilisez votre compte Google\n\nEmail ou téléphone\n\nE-mail oublié ?\n\nPas votre ordinateur ? Utilisez le mode Invité pour vous connecter en privé. En savoir plus sur l'utilisation du mode Invité\n\nSuivant\nCréer un compte\nAfrikaans\nazərbaycan\nbosanski\ncatalà\nČeština\nCymraeg\nDansk\nDeutsch\neesti\nEnglish (United Kingdom)\nEnglish (United States)\nEspañol (España)\nEspañol (Latinoamérica)\neuskar",
+    "ok": true
+  },
+  {
+    "name": "login-microsoft",
+    "url": "https://login.live.com/",
+    "title": "Sign in to your Microsoft account",
+    "text": 298,
+    "visible": 49,
+    "scrollY": 0,
+    "scrollH": 710,
+    "bodyPos": "static",
+    "bodyOverflow": "visible",
+    "insecure": false,
+    "reply": "Se connecter\nCe compte Microsoft n'existe pas. Entrez un autre compte ou obtenez-en un nouveau.\nPas de compte ? Créez-en un !\nSuivant\n\t\nOptions de connexion\n\t\nConditions d'utilisation\nConfidentialité et cookies\n...\nUtilisez la navigation privée si ce n'est pas votre appareil. Apprendre encore plus",
+    "ok": true
+  }
+]
