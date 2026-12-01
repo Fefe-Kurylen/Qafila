@@ -404,6 +404,8 @@ final class TabManager: NSObject, ObservableObject {
     /// Onglet ouvert par un lien (target=_blank, window.open) → onglet d'origine : « Précédent » sur sa première page
     /// ferme l'onglet et revient à la page d'origine, comme Safari.
     var openers: [UUID: UUID] = [:]
+    /// Type de la dernière navigation de chaque page (pour savoir s'il faut la remettre tout en haut à l'affichage).
+    fileprivate var lastNavType: [ObjectIdentifier: WKNavigationType] = [:]
     /// Jeton de la page de démarrage : seuls les messages qui le portent peuvent ranger les favoris (une autre page
     /// about:blank ouverte par un site ne le connaît pas).
     let startToken = UUID().uuidString
@@ -415,6 +417,7 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
         let url = navigationAction.request.url
         preferences.allowsContentJavaScript = store?.isJavaScriptEnabled(for: url) ?? true
+        if navigationAction.targetFrame?.isMainFrame == true { lastNavType[ObjectIdentifier(webView)] = navigationAction.navigationType }
         if let store, let id = tabID(for: webView), let tab = store.tabs.first(where: { $0.id == id }) {
             preferences.preferredContentMode = store.isDesktop(tab) ? .desktop : .mobile
         }
@@ -447,6 +450,26 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     /// La nouvelle page commence à s'afficher : la roue de « tirer pour recharger » se range dès maintenant.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         finishRefresh(webView)
+        showTopIfNew(webView)
+    }
+
+    /// Nouvelle page ou page actualisée : WebKit la place à y = 0, c'est-à-dire SOUS la barre d'état (la marge du haut
+    /// est posée à la main, contentInset). On la ramène tout en haut, juste sous la barre d'état, sauf pour
+    /// Précédent / Suivant (WebKit y remet la position d'avant) et une adresse avec #ancre.
+    private func showTopIfNew(_ web: WKWebView) {
+        let type = lastNavType.removeValue(forKey: ObjectIdentifier(web))
+        guard type != .backForward, web.url?.fragment == nil else { return }
+        let fix = { [weak web] in
+            guard let sv = web?.scrollView, !sv.isTracking, !sv.isDragging else { return }
+            let top = -sv.adjustedContentInset.top
+            // Actualiser : toujours le haut de la page ; nouvelle page : seulement si WebKit l'a laissée sous la barre d'état.
+            if type == .reload ? sv.contentOffset.y > top : (sv.contentOffset.y > top && sv.contentOffset.y <= 1) {
+                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: top), animated: false)
+            }
+        }
+        DispatchQueue.main.async(execute: fix)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: fix)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: fix)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
