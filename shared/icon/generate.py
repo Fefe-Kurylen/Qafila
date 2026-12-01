@@ -287,6 +287,33 @@ def pngs():
     big.resize((256, 256), Image.LANCZOS).save(os.path.join(REPO, 'desktop/build/icon.ico'), sizes=[(n, n) for n in sizes])
     out = os.path.join(REPO, 'desktop/build/icon-mac.png')
     render(svg(classic, inset=50, radius=92), out, 1024); _mode(out, 'RGBA')
+    appx_assets()
+
+
+def appx_assets():
+    """Microsoft Store (desktop/build/appx) : logos bord à bord, à toutes les échelles, et variantes « unplated » de
+    Square44x44Logo pour la barre des tâches et le menu Démarrer. Sans elles, Windows pose l'icône sur une plaque
+    grise (bords gris) et la rétrécit. Rendus depuis desktop/build/icon-win.png (tuile presque bord à bord)."""
+    from PIL import Image
+    src = Image.open(os.path.join(REPO, 'desktop/build/icon-win.png')).convert('RGBA')
+    src = src.crop(src.getbbox())
+    d = os.path.join(REPO, 'desktop/build/appx')
+    os.makedirs(d, exist_ok=True)
+    def sq(name, n):
+        src.resize((n, n), Image.LANCZOS).save(os.path.join(d, name))
+    for base, n in (('Square44x44Logo', 44), ('Square150x150Logo', 150), ('LargeTile', 310), ('SmallTile', 71), ('StoreLogo', 50)):
+        sq(f'{base}.png', n)
+        for k in (100, 125, 150, 200, 400):
+            sq(f'{base}.scale-{k}.png', round(n * k / 100))
+    for t in (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256):
+        for alt in ('', '_altform-unplated', '_altform-lightunplated'):
+            sq(f'Square44x44Logo.targetsize-{t}{alt}.png', t)
+    for k in (100, 125, 150, 200, 400):
+        w, h = round(310 * k / 100), round(150 * k / 100)
+        wide = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        n = round(h * 0.86)
+        wide.alpha_composite(src.resize((n, n), Image.LANCZOS), ((w - n) // 2, (h - n) // 2))
+        wide.save(os.path.join(d, 'Wide310x150Logo.png' if k == 100 else f'Wide310x150Logo.scale-{k}.png'))
 
 
 # ------------------------------------------------------------------ main
