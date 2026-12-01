@@ -89,13 +89,20 @@ struct BrowserView: View {
                     .ignoresSafeArea()
                     .opacity(atTop && collapsed && s.scrollBehavior == .hide ? 0 : 1)
             } else {
-                // Verre : aucun aplat, la page passe sous la barre d'état (sa propre couleur de fond), adoucie par un court flou qui s'estompe.
-                Rectangle().fill(.ultraThinMaterial)
-                    .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
-                    .frame(height: (atTop ? safe.bottom : safe.top) + 16)
-                    .ignoresSafeArea()
-                    .opacity(atTop ? 0 : 1)
-                    .allowsHitTesting(false)
+                // Verre : la page passe sous la barre d'état et s'y fond doucement, comme Safari : flou fort derrière
+                // l'heure, qui s'estompe progressivement sur une bonne hauteur (plus de bord droit en faisant défiler).
+                ZStack {
+                    Rectangle().fill(.regularMaterial)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.35),
+                                                     .init(color: .black.opacity(0.55), location: 0.6), .init(color: .clear, location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
+                    Rectangle().fill(.ultraThinMaterial)
+                        .mask(LinearGradient(colors: [.black, .black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
+                }
+                .frame(height: (atTop ? safe.bottom : safe.top) + 40)
+                .ignoresSafeArea()
+                .opacity(atTop ? 0 : 1)
+                .allowsHitTesting(false)
             }
         }
     }

@@ -1,5 +1,5 @@
 # Qafila iPhone : diagnostic d'affichage sur un vrai simulateur (recherche Google avec clavier,
-# Relance : 01/12/2026 (2)
+# Relance : 01/12/2026 (3)
 # sites courants, envoi de formulaire). Captures dans l'artefact ios-diagnostic.
 name: Qafila diagnostic iPhone
 
@@ -60,6 +60,9 @@ jobs:
           sleep 4; snap search-2-envoi
           sleep 4; snap search-3-resultats
           sleep 8; snap search-4-resultats-20s
+          # Fondu sous la barre d'état (page défilée) et retour en haut après un changement de page
+          start -QafilaURL "https://fr.wikipedia.org/wiki/Arles" -QafilaJS "window.scrollTo(0,700)"; sleep 14; snap fondu-wikipedia
+          start -QafilaURL "https://www.google.com/search?q=arles" -QafilaJS "location.href='https://fr.wikipedia.org/wiki/Camargue'"; sleep 16; snap haut-apres-changement
           # 2. Sites courants, messageries, banques
           for s in "google|https://www.google.com/search?q=meteo+arles" "youtube|https://m.youtube.com" "wikipedia|https://fr.wikipedia.org/wiki/Arles" "lemonde|https://www.lemonde.fr" "lefigaro|https://www.lefigaro.fr" "leboncoin|https://www.leboncoin.fr" "amazon|https://www.amazon.fr" "doctolib|https://www.doctolib.fr" "ameli|https://www.ameli.fr" "impots|https://www.impots.gouv.fr" "caf|https://www.caf.fr" "laposte|https://www.laposte.fr" "sncf|https://www.sncf-connect.com" "booking|https://www.booking.com" "orange|https://www.orange.fr" "netflix|https://www.netflix.com/fr/" "reddit|https://www.reddit.com" "facebook|https://www.facebook.com" "instagram|https://www.instagram.com" "gmaps|https://www.google.com/maps/search/boulangerie+arles" "gmail|https://mail.google.com" "outlook|https://outlook.live.com/mail/" "yahoo|https://login.yahoo.com" "credit-agricole|https://www.credit-agricole.fr" "bnp|https://mabanque.bnpparibas" "sg|https://particuliers.sg.fr" "banque-postale|https://www.labanquepostale.fr" "boursobank|https://www.boursobank.com" "lcl|https://www.lcl.fr" "caisse-epargne|https://www.caisse-epargne.fr" "paypal|https://www.paypal.com/fr/signin"; do
             start -QafilaURL "${s#*|}"; sleep 13; snap "site-${s%%|*}"
