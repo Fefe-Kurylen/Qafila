@@ -195,7 +195,9 @@ fun BrowserScreen(store: BrowserStore) {
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
-    val captureOn = (floating || glass) && canBlurGlass && !hidden && foreground && !anyOverlay && tab?.url != null
+    // 03/12/2026 : plus de capture floutée de la page en continu (elle faisait saccader le défilement) :
+    // la barre est un verre translucide simple, toujours fluide.
+    val captureOn = false
     SideEffect { backdrop.pageColor = statusColor.toArgb() }
     LaunchedEffect(captureOn, tab?.id) { backdrop.active = captureOn }
     val view = LocalView.current
@@ -262,12 +264,15 @@ fun BrowserScreen(store: BrowserStore) {
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val chromeDp = with(density) { chromeHeightPx.toDp() }
-        val reserve = when { hidden -> 0.dp; (glass || floating) && s.scrollBehavior != ScrollBehavior.FIXED -> 0.dp; else -> chromeDp }
+        // Marge FIXE : elle ne change jamais pendant le défilement (une page qui se redimensionne quand la barre se cache
+        // ou se réduit, c'était la cause des saccades et des sauts d'affichage).
+        val reserve = when { (glass || floating) && s.scrollBehavior != ScrollBehavior.FIXED -> 0.dp; else -> chromeDp }
         val contentPad = when {
             // Barre flottante : la page passe sous la barre d'état (voile en haut) et, sauf défilement « Fixe », sous la barre.
             floating && top -> Modifier.padding(top = reserve).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))
-            floating -> Modifier.padding(bottom = reserve)
-            top -> Modifier.padding(top = if (hidden) statusInset else reserve.coerceAtLeast(statusInset)).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))
+            // Barre flottante en bas : la page commence sous la barre d'état (son haut n'est jamais caché).
+            floating -> Modifier.padding(top = statusInset, bottom = reserve)
+            top -> Modifier.padding(top = reserve.coerceAtLeast(statusInset)).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))
             else -> Modifier.padding(top = statusInset, bottom = reserve)
         }
 
@@ -304,8 +309,9 @@ fun BrowserScreen(store: BrowserStore) {
         }
 
         // Voile discret sous la barre d'état (barre flottante) : les icônes système restent lisibles sur la page.
-        if (floating) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusInset + 14.dp)
-            .background(Brush.verticalGradient(listOf(statusColor.copy(alpha = 0.7f), Color.Transparent))))
+        // Fondu de la couleur de la page sous l'heure (comme Safari) : plein derrière les icônes, puis s'estompe.
+        if (floating && !top) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(statusInset + 16.dp)
+            .background(Brush.verticalGradient(0f to statusColor, 0.6f to statusColor, 0.8f to statusColor.copy(alpha = 0.7f), 1f to Color.Transparent)))
 
         // Barre masquée : un tap en bas (ou en haut) la fait revenir.
         if (hidden) Box(Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().height((if (top) statusInset else navInset) + 26.dp)
