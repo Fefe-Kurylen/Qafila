@@ -187,7 +187,7 @@ struct BrowserView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
-        .accessibilityLabel(a.title)
+        .accessibilityLabel(a.label)
     }
 
     /// Menu ⋯ natif d'iOS : il sort du bouton avec l'animation du système. Contenu = menu réglé dans Personnaliser
@@ -225,7 +225,7 @@ struct BrowserView: View {
             // Laisser le menu se refermer avant d'ouvrir une feuille ou une saisie (évite les animations qui se chevauchent).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { store.perform(a) }
         } label: {
-            Label(a.title, systemImage: menuSymbol(a))
+            Label(a.label, systemImage: menuSymbol(a))
         }
     }
 
