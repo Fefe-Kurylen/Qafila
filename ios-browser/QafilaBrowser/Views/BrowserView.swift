@@ -1,200 +1,241 @@
 import SwiftUI
+import UIKit
 
-/// Écran principal : la page occupe tout l'écran, la barre de Quiche flotte en bas (ou en haut), le menu s'ouvre en carte ancrée.
+/// Écran principal (refait le 03/12/2026, demande de Félix : moins de bugs, plus fluide, façon Safari).
+///
+/// Principes de cette version :
+/// - la page occupe tout l'écran avec des marges FIXES (elles ne changent jamais pendant le défilement : plus de
+///   saccades ni de page qui saute quand la barre se réduit) ;
+/// - une seule barre en verre en bas, composée d'éléments natifs : le menu ⋯ est un `Menu` SwiftUI (le menu natif
+///   d'iOS, qui sort du bouton avec l'animation du système) ;
+/// - en haut, la couleur de fond de la page se fond doucement sous l'heure (comme Safari), sans flou gris ;
+/// - animations courtes et douces du système (`.smooth`), une seule animation par changement d'état.
 struct BrowserView: View {
     @EnvironmentObject var store: BrowserStore
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.verticalSizeClass) private var vClass
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var editor = AddressEditModel()
-    @State private var chromeHeight: CGFloat = 100
-    /// Cadre réel de la barre à l'écran (décalages compris) : le menu s'ouvre juste au-dessus, collé au bouton.
-    /// Gardé dans une boîte (pas un état observé) : le suivre pendant les animations de la barre ne redessine rien.
-    @State private var chromeBox = FrameBox()
     /// Distance de défilement cumulée dans un même sens (sans redessin).
     @State private var scrollRun = ValueBox()
-    private var chromeFrame: CGRect { chromeBox.frame }
-    /// Cadre du bouton Menu, gardé sans observation : il bouge à chaque image quand la barre se réduit,
-    /// et un @State redessinerait tout le navigateur pendant l'animation.
-    @State private var menuAnchorBox = FrameBox()
-    private var menuAnchor: CGRect { menuAnchorBox.frame }
 
     private var s: Settings { store.settings }
-    private var landscape: Bool { vClass == .compact }
-    private var atTop: Bool { s.toolbar.position == .top || (landscape && s.landscapeTopBar) }
-    private var floating: Bool { s.toolbar.style == .floating }
-    private var collapsed: Bool { store.barsHidden && !store.isEditingAddress && !store.showMenu }
+    private var ui: CGFloat { s.ui }
+    private var compact: Bool { store.barsHidden && !store.isEditingAddress }
+    /// Hauteur de la barre déployée (fixe : la page garde toujours la même marge en bas).
+    private var barHeight: CGFloat { 54 * ui }
 
     var body: some View {
         GeometryReader { geo in
             let safe = geo.safeAreaInsets
-            // Calculée une seule fois par rendu (conversion UIColor et luminance).
-            let palette = ChromePalette.make(s, scheme: scheme, site: store.siteThemeColor)
-            ZStack {
-                web(safe, palette)
-                // Voile léger sous la barre : touché à côté = menu fermé (la carte elle-même est rattachée à la barre).
-                if store.showMenu {
-                    Color.black.opacity(0.1).ignoresSafeArea()
-                        .onTapGesture { withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { store.showMenu = false } }
-                        .transition(.opacity)
+            ZStack(alignment: .bottom) {
+                web(safe)
+                Observing(store.tabManager) { topFade(safe) }
+                if store.isEditingAddress {
+                    Color.black.opacity(0.001).ignoresSafeArea()
+                        .onTapGesture { store.isEditingAddress = false; editor.reset() }
                 }
-                VStack(spacing: 0) {
-                    if atTop { chrome(safe, palette) }
-                    Spacer(minLength: 0)
-                    if !atTop { chrome(safe, palette) }
+                VStack(spacing: 8) {
+                    if let offer = store.passwordOffer, offer.tabID == store.selectedTabID, !store.isEditingAddress {
+                        PasswordOfferBar(offer: offer)
+                            .padding(.horizontal, 14)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                    if store.isEditingAddress {
+                        SuggestionsPanel(editor: editor)
+                            .padding(.horizontal, 12)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                    Observing(store.tabManager) { bar }
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, store.isEditingAddress ? 8 : max(safe.bottom - 14, 8))
                 }
                 if let t = store.toast { toast(t) }
             }
-            .coordinateSpace(name: "browser")
-            .onPreferenceChange(MenuAnchorKey.self) { menuAnchorBox.frame = $0 }
+            .ignoresSafeArea(.container, edges: .bottom)
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: store.barsHidden)
-        .animation(.spring(response: 0.3), value: store.toast)
-        .animation(.spring(response: 0.34, dampingFraction: 0.78), value: store.showMenu)
+        .animation(.smooth(duration: 0.28), value: compact)
+        .animation(.smooth(duration: 0.25), value: store.isEditingAddress)
+        .animation(.smooth(duration: 0.25), value: store.toast)
+        .animation(.smooth(duration: 0.25), value: store.passwordOffer)
         // Favoris ou dossiers modifiés : les pages de démarrage ouvertes suivent.
         .onChange(of: store.bookmarks) { _, _ in store.tabManager.refreshStartPagesSoon() }
         .onChange(of: store.folders) { _, _ in store.tabManager.refreshStartPagesSoon() }
-        .animation(.spring(response: 0.3, dampingFraction: 0.86), value: store.isEditingAddress)
         .fullScreenCover(isPresented: $store.showTabs) { TabsView().environmentObject(store) }
         .sheet(isPresented: $store.showSettings, onDismiss: { store.settingsRoute = nil }) { SettingsView().environmentObject(store) }
         .sheet(isPresented: $store.showBookmarks) { BookmarksView().environmentObject(store) }
         .sheet(isPresented: $store.showHistory) { HistoryView().environmentObject(store) }
         .sheet(isPresented: $store.showToolbarEditor) { ToolbarEditorView().environmentObject(store) }
         .sheet(isPresented: $store.showToolbarGallery) { ToolbarGalleryView().environmentObject(store) }
-        .onChange(of: store.selectedTabID) { _, _ in store.siteThemeColor = nil; store.barsHidden = false; store.showMenu = false }
+        .sheet(isPresented: $store.showPasswords) { PasswordsView().environmentObject(store) }
+        .onChange(of: store.selectedTabID) { _, id in
+            store.siteThemeColor = nil; store.barsHidden = false; store.showMenu = false
+            if let id { store.tabManager.updatePageColor(store.tabManager.webView(for: id)) }
+        }
+        .onChange(of: store.showMenu) { _, v in if v { store.showMenu = false } }   // l'ancien menu en carte n'existe plus
         .onAppear { store.isDarkScheme = scheme == .dark }
         .onChange(of: scheme) { _, v in store.isDarkScheme = v == .dark }
         .onChange(of: scenePhase) { _, p in if p == .active { store.closeExpiredTabs(); store.syncAppIcon() } }
         .onChange(of: s) { old, new in applyChanges(old, new) }
     }
 
-    // MARK: Couches
+    // MARK: Page
 
-    private func web(_ safe: EdgeInsets, _ palette: ChromePalette) -> some View {
+    private func web(_ safe: EdgeInsets) -> some View {
         Group {
             if let tab = store.selectedTab {
                 WebContainer(tabID: tab.id,
-                             topInset: atTop ? chromeHeight + safe.top : safe.top,
-                             bottomInset: atTop ? safe.bottom : chromeHeight + safe.bottom - lift(safe),
+                             topInset: safe.top,
+                             bottomInset: barHeight + max(safe.bottom - 14, 8) + 6,
                              onScroll: handleScroll)
                     .id(tab.id)
             }
         }
         .ignoresSafeArea()
-        .overlay(alignment: atTop ? .bottom : .top) {
-            if s.toolbar.style == .classic {
-                // Bande derrière la barre d'état (ou l'indicateur d'accueil) pour que la page ne s'y mélange pas.
-                ChromeBackground(palette: palette, style: .classic)
-                    .frame(height: atTop ? safe.bottom : safe.top)
-                    .ignoresSafeArea()
-                    .opacity(atTop && collapsed && s.scrollBehavior == .hide ? 0 : 1)
-            } else {
-                // Verre : la page passe sous la barre d'état et s'y fond doucement, comme Safari : flou fort derrière
-                // l'heure, qui s'estompe progressivement sur une bonne hauteur (plus de bord droit en faisant défiler).
-                ZStack {
-                    Rectangle().fill(.regularMaterial)
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.35),
-                                                     .init(color: .black.opacity(0.55), location: 0.6), .init(color: .clear, location: 1)],
-                                             startPoint: .top, endPoint: .bottom))
-                    Rectangle().fill(.ultraThinMaterial)
-                        .mask(LinearGradient(colors: [.black, .black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
-                }
-                .frame(height: (atTop ? safe.bottom : safe.top) + 40)
-                .ignoresSafeArea()
-                .opacity(atTop ? 0 : 1)
-                .allowsHitTesting(false)
+    }
+
+    /// Haut de l'écran : la couleur de fond de la page (lue par WebKit) se fond sous l'heure, comme Safari.
+    private func topFade(_ safe: EdgeInsets) -> some View {
+        let c = Color(store.tabManager.pageColor ?? UIColor.systemBackground)
+        return LinearGradient(stops: [.init(color: c, location: 0), .init(color: c, location: 0.55),
+                                      .init(color: c.opacity(0.75), location: 0.75), .init(color: c.opacity(0), location: 1)],
+                              startPoint: .top, endPoint: .bottom)
+            .frame(height: safe.top + 14)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .animation(.easeOut(duration: 0.2), value: store.tabManager.pageColor)
+    }
+
+    // MARK: Barre
+
+    @ViewBuilder private var bar: some View {
+        if store.isEditingAddress {
+            AddressEditorRow(editor: editor)
+                .padding(.horizontal, 10)
+                .frame(height: barHeight)
+                .glassCapsule()
+        } else if compact {
+            // Défilement vers le bas : petite pastille avec le nom du site (toucher = barre complète).
+            Button { store.barsHidden = false } label: {
+                Text(domain).font(.system(size: 14 * ui, weight: .semibold)).lineLimit(1)
+                    .padding(.horizontal, 16).frame(height: 32 * ui)
             }
+            .buttonStyle(.plain)
+            .glassCapsule()
+            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+        } else {
+            HStack(spacing: 2) {
+                barButton(.back, enabled: canBack) { store.perform(.back) }
+                address
+                barButton(.tabs) { store.perform(.tabs) }
+                menuButton
+            }
+            .padding(.horizontal, 6)
+            .frame(height: barHeight)
+            .glassCapsule()
+            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
         }
     }
 
-    @ViewBuilder private func chrome(_ safe: EdgeInsets, _ palette: ChromePalette) -> some View {
-        VStack(spacing: 8) {
-            if store.isEditingAddress && !atTop { SuggestionsPanel(editor: editor).padding(.horizontal, 10).transition(.move(edge: .bottom).combined(with: .opacity)) }
-            // Réduction façon Safari : une seule barre qui se rétracte (hauteur animée, contenu découpé dans la capsule)
-            // pendant que ses boutons s'estompent et que le nom du site apparaît — plus de saut entre deux vues.
-            let shrunk = collapsed && s.scrollBehavior == .shrink
-            ZStack(alignment: atTop ? .top : .bottom) {
-                ChromeBar(editor: editor, singleRow: landscape, atTop: atTop)
-                    .opacity(shrunk ? 0 : 1)
-                    .scaleEffect(shrunk ? 0.94 : 1, anchor: atTop ? .top : .bottom)
-                    .allowsHitTesting(!shrunk)
-                MiniChrome()
-                    .opacity(shrunk ? 1 : 0)
-                    .scaleEffect(shrunk ? 1 : 1.12)
-                    .allowsHitTesting(shrunk)
+    private var canBack: Bool {
+        guard let t = store.selectedTab else { return false }
+        return store.tabManager.navState[t.id]?.back == true || store.tabManager.openers[t.id] != nil
+    }
+
+    private var domain: String {
+        guard let u = store.selectedTab?.url else { return L("Rechercher ou saisir une adresse") }
+        return AddressCard.shortURL(u)
+    }
+
+    /// Adresse au centre : nom du site (ou invite), toucher = saisie ; bouton recharger / arrêter à droite.
+    private var address: some View {
+        HStack(spacing: 4) {
+            Button {
+                editor.text = store.selectedTab?.url?.absoluteString ?? ""
+                store.isEditingAddress = true
+            } label: {
+                HStack(spacing: 6) {
+                    if store.selectedTab?.isPrivate == true { Image(systemName: "hand.raised.fill").font(.system(size: 13 * ui)) }
+                    Text(domain)
+                        .font(.system(size: 17 * ui, weight: store.selectedTab?.url == nil ? .regular : .semibold))
+                        .foregroundStyle(store.selectedTab?.url == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, minHeight: 40 * ui)
+                .contentShape(Rectangle())
             }
-            .frame(height: shrunk ? 34 * s.ui : nil, alignment: atTop ? .top : .bottom)
-            .clipped()
-            .padding(.bottom, atTop ? 6 : (floating ? 8 : 0))
-            .padding(.top, floating && atTop ? 2 : 0)
-            .modifier(ChromeDressing(palette: palette, settings: s))
-            .background {
-                if floating {
-                    ChromeBackground(palette: palette, style: .floating, transparency: s.glassTransparency)
+            .buttonStyle(.plain)
+            if store.selectedTab?.url != nil {
+                Button { store.perform(.reload) } label: {
+                    ReloadGlyph(load: store.tabManager.loadState, size: 17 * ui, weight: .medium, tint: nil)
+                        .frame(width: 36 * ui, height: 40 * ui)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .background(Capsule().fill(Color.primary.opacity(0.07)))
+        .frame(maxWidth: .infinity)
+    }
+
+    private func barButton(_ a: ToolbarAction, enabled: Bool = true, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            ActionGlyph(tabManager: store.tabManager, action: a, size: 19 * ui)
+                .frame(width: 44 * ui, height: 44 * ui)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(a.title)
+    }
+
+    /// Menu ⋯ natif d'iOS : il sort du bouton avec l'animation du système. Contenu = menu réglé dans Personnaliser
+    /// (icônes seules consécutives = rangée de boutons en haut, comme Safari).
+    private var menuButton: some View {
+        Menu {
+            ForEach(Array(menuGroups.enumerated()), id: \.offset) { _, group in
+                if group.allSatisfy({ !$0.showsLabel }) && group.count > 1 {
+                    ControlGroup { ForEach(group) { slot in menuItem(slot.action) } }
                 } else {
-                    ChromeBackground(palette: palette, style: s.toolbar.style, transparency: s.glassTransparency).ignoresSafeArea(edges: atTop ? .top : .bottom)
-                        .overlay(alignment: atTop ? .bottom : .top) { Rectangle().fill(Color.black.opacity(palette.contentScheme == .dark ? 0.35 : 0.07)).frame(height: 0.5) }
+                    Section { ForEach(group) { slot in menuItem(slot.action) } }
                 }
             }
-            .padding(.horizontal, floating ? Self.floatMargin : 0)
-            .padding(atTop ? .top : .bottom, floating ? 8 : 0)
-            .background(GeometryReader { g in
-                Color.clear
-                    .onAppear { chromeHeight = g.size.height; chromeBox.frame = g.frame(in: .global) }
-                    .onChange(of: g.size.height) { _, h in if !collapsed { chromeHeight = h } }
-                    .onChange(of: g.frame(in: .global)) { _, f in if !collapsed { chromeBox.frame = f } }
-            })
-            // Menu rattaché à la barre elle-même (comme Safari) : son bord bas est collé 8 pt au-dessus de la barre
-            // (ou son bord haut 8 pt en dessous si la barre est en haut), quel que soit le décalage de la barre à l'écran.
-            .overlay(alignment: atTop ? .bottomTrailing : .topTrailing) { menuCard(safe, palette) }
-            .offset(y: hideOffset(safe) + lift(safe))
-            if store.isEditingAddress && atTop { SuggestionsPanel(editor: editor).padding(.horizontal, 10) }
+        } label: {
+            Image(systemName: s.menuIcon.symbol)
+                .font(.system(size: 19 * ui, weight: s.buttonWeight.fontWeight))
+                .foregroundStyle(.primary)
+                .frame(width: 44 * ui, height: 44 * ui)
+                .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel(L("Menu"))
+    }
+
+    private var menuGroups: [[ToolbarSlot]] {
+        var out: [[ToolbarSlot]] = [[]]
+        for slot in s.toolbar.menu {
+            if slot.action == .separator { if !(out.last?.isEmpty ?? true) { out.append([]) } } else { out[out.count - 1].append(slot) }
+        }
+        return out.filter { !$0.isEmpty }
+    }
+
+    @ViewBuilder private func menuItem(_ a: ToolbarAction) -> some View {
+        Button(role: a == .closeTab || a == .closeAllTabs ? .destructive : nil) {
+            // Laisser le menu se refermer avant d'ouvrir une feuille ou une saisie (évite les animations qui se chevauchent).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { store.perform(a) }
+        } label: {
+            Label(a.title, systemImage: menuSymbol(a))
         }
     }
 
-    /// Marge de la barre flottante : assez large pour qu'elle ne colle ni aux bords arrondis de l'écran ni au bas.
-    static let floatMargin: CGFloat = 18
-
-    /// Barre flottante en bas : même distance des bords latéraux et du bas de l'écran (comme Quiche / Liquid Glass).
-    private func lift(_ safe: EdgeInsets) -> CGFloat {
-        guard floating, !atTop, !store.isEditingAddress else { return 0 }
-        return max(0, safe.bottom + 8 - Self.floatMargin)
-    }
-
-    private func hideOffset(_ safe: EdgeInsets) -> CGFloat {
-        guard collapsed, s.scrollBehavior == .hide else { return 0 }
-        return atTop ? -(chromeHeight + safe.top + 10) : chromeHeight + safe.bottom + 10
-    }
-
-    /// Menu en carte façon Safari : bord droit aligné sur la barre (ou sur le bouton Menu s'il n'est pas au bout),
-    /// collé à 8 pt de la barre, et qui sort du bouton (petit et flou → net, avec un léger rebond).
-    @ViewBuilder private func menuCard(_ safe: EdgeInsets, _ palette: ChromePalette) -> some View {
-        let gap: CGFloat = 8
-        let screenW = chromeFrame.width > 0 ? chromeFrame.width : UIScreen.main.bounds.width
-        let screenH = UIScreen.main.bounds.height
-        let w = FloatingMenu.width(s)
-        let barRight = screenW - Self.floatMargin
-        // Bouton Menu mesuré à l'écran : la carte finit 28 pt à sa droite, sans sortir des marges.
-        let wantedRight = menuAnchor == .zero ? barRight : min(barRight, menuAnchor.midX - chromeFrame.minX + 28)
-        let shift = max(Self.floatMargin + w - barRight, wantedRight - barRight)
-        let left = barRight + shift - w
-        let anchorX = menuAnchor == .zero ? w - 26 : menuAnchor.midX - chromeFrame.minX - left
-        let unit = UnitPoint(x: min(max(anchorX / w, 0), 1), y: atTop ? 0 : 1)
-        // Hauteur disponible entre la barre et le bord utile de l'écran.
-        let barTop = chromeFrame == .zero ? screenH - chromeHeight - safe.bottom : chromeFrame.minY
-        let avail = atTop ? screenH - (chromeFrame == .zero ? chromeHeight + safe.top : chromeFrame.maxY) - safe.bottom - gap - 12
-                          : barTop - safe.top - gap - 12
-        ZStack(alignment: atTop ? .top : .bottom) {
-            if store.showMenu {
-                FloatingMenu(tabManager: store.tabManager, palette: palette)
-                    .transition(.modifier(active: MenuPop(progress: 0, anchor: unit), identity: MenuPop(progress: 1, anchor: unit)))
-            }
+    private func menuSymbol(_ a: ToolbarAction) -> String {
+        switch a {
+        case .darkMode: return store.isDarkScheme ? "sun.max" : "moon"
+        case .addBookmark: return store.selectedTab.map(store.isBookmarked) == true ? "bookmark.fill" : "bookmark"
+        case .tabs: return "square.on.square"
+        default: return a.symbol
         }
-        .frame(width: w, height: max(200, avail), alignment: atTop ? .top : .bottom)
-        .offset(x: shift)
-        .padding(.trailing, Self.floatMargin)
-        .alignmentGuide(atTop ? .bottom : .top) { d in atTop ? d[.top] - gap : d[.bottom] + gap }
-        .allowsHitTesting(store.showMenu)
     }
 
     private func toast(_ text: String) -> some View {
@@ -210,15 +251,15 @@ struct BrowserView: View {
 
     // MARK: Comportements
 
-    /// Défilement : la barre se réduit (ou se cache) après ~28 pt vers le bas et revient après ~28 pt vers le haut,
-    /// distance cumulée dans un même sens — plus d'allers-retours saccadés sur les petits mouvements du doigt.
+    /// Défilement : la barre se réduit après ~40 pt vers le bas et revient après ~24 pt vers le haut (distance cumulée
+    /// dans un même sens). Les marges de la page ne bougent pas : seule la barre change.
     private func handleScroll(_ delta: CGFloat) {
-        guard s.scrollBehavior != .fixed, !store.isEditingAddress, !store.showMenu else { scrollRun.value = 0; return }
+        guard s.scrollBehavior != .fixed, !store.isEditingAddress else { scrollRun.value = 0; return }
         if delta <= -1000 { scrollRun.value = 0; if store.barsHidden { store.barsHidden = false }; return }
         let run = scrollRun.value
         scrollRun.value = (run >= 0) == (delta >= 0) ? run + delta : delta
-        if scrollRun.value > 28, !store.barsHidden { store.barsHidden = true; scrollRun.value = 0 }
-        else if scrollRun.value < -28, store.barsHidden { store.barsHidden = false; scrollRun.value = 0 }
+        if scrollRun.value > 40, !store.barsHidden { store.barsHidden = true; scrollRun.value = 0 }
+        else if scrollRun.value < -24, store.barsHidden { store.barsHidden = false; scrollRun.value = 0 }
     }
 
     /// Les réglages modifiés s'appliquent immédiatement aux pages ouvertes.
@@ -235,14 +276,38 @@ struct BrowserView: View {
         if old.scrollBehavior != new.scrollBehavior { store.barsHidden = false }
         if old.favoritesStyle != new.favoritesStyle { tm.refreshStartPages() }
     }
+
+    /// Marge des aperçus de barre dans les réglages.
+    static let floatMargin: CGFloat = 18
 }
 
-/// Boîte mutable sans observation (mesures qui ne doivent pas provoquer de redessin).
+extension View {
+    /// Capsule en verre : Liquid Glass sur iOS 26, verre dépoli du système avant.
+    @ViewBuilder func glassCapsule() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            self.background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.12), radius: 14, y: 4)
+        }
+    }
+}
+
+/// Redessine son contenu quand le gestionnaire d'onglets change (navigation possible, couleur de la page…),
+/// sans redessiner tout l'écran.
+struct Observing<Content: View>: View {
+    @ObservedObject var tm: TabManager
+    let content: () -> Content
+    init(_ tm: TabManager, @ViewBuilder content: @escaping () -> Content) { self.tm = tm; self.content = content }
+    var body: some View { content() }
+}
+
+/// Boîtes mutables sans observation (mesures qui ne doivent pas provoquer de redessin).
 final class FrameBox { var frame: CGRect = .zero }
 final class ValueBox { var value: CGFloat = 0 }
 
-/// Apparition du menu façon Safari (iOS 26) : la carte « sort » du bouton — petite au départ, floue et transparente,
-/// puis nette à sa taille, avec un léger rebond (ressort).
+/// Apparition d'une carte (gardé pour l'aperçu des réglages).
 struct MenuPop: ViewModifier {
     var progress: CGFloat
     var anchor: UnitPoint

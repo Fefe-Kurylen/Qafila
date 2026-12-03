@@ -2,6 +2,17 @@ import Foundation
 
 /// Scripts injectés dans les pages : temps de lecture, couleur du site, mode sombre, lecteur.
 enum Scripts {
+    /// Colle iOS du script des formulaires (FORMS.md §2.1) : observation et envois vers le natif.
+    static let formsGlue = """
+    ;(function () {
+      var F = window.__qafilaForms, H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.qafilaForms;
+      if (!F || !H || window.__qafilaFormsGlue) return;
+      window.__qafilaFormsGlue = true;
+      F.observe(function (forms, meta) { H.postMessage(JSON.stringify({ t: 'observe', forms: forms, reason: meta && meta.reason, focused: (meta && meta.focused) || null })); });
+      F.captureSubmit(function (sub) { H.postMessage(JSON.stringify({ t: 'submit', sub: sub })); });
+    })();
+    """
+
     /// Calcule le temps de lecture (200 mots/min) et la couleur de thème, puis les envoie à l'app.
     static let pageInfo = """
     (function(){

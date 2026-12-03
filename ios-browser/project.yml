@@ -39,6 +39,9 @@ targets:
       # Lien de soutien partagé par toutes les plateformes (lu au lancement, jamais recopié dans le code).
       - path: ../shared/support.json
         buildPhase: resources
+      # Script des formulaires (mots de passe), le même sur iPhone, Android et PC (FORMS.md).
+      - path: ../shared/qafila-forms.js
+        buildPhase: resources
     info:
       path: QafilaBrowser/Info.plist
       properties:
@@ -58,6 +61,7 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: Qafila utilise Face ID pour remplir et afficher vos mots de passe enregistrés.
         CFBundleLocalizations: [fr, en, ar, es, de]
         CFBundleDevelopmentRegion: fr
         LSApplicationCategoryType: public.app-category.utilities

@@ -61,6 +61,8 @@ final class TabManager: NSObject, ObservableObject {
     let loadState = LoadState()
     @Published var navState: [UUID: (back: Bool, forward: Bool)] = [:]
     @Published var readerActive: Set<UUID> = []
+    /// Couleur de fond de la page affichée (WebKit) : fondue sous l'heure en haut de l'écran, comme Safari.
+    @Published var pageColor: UIColor?
 
     private var views: [UUID: WKWebView] = [:]
     private var observers: [UUID: [NSKeyValueObservation]] = [:]
@@ -137,6 +139,11 @@ final class TabManager: NSObject, ObservableObject {
         controller.add(LeakAvoider(self), name: "qafila")
         controller.addUserScript(WKUserScript(source: Scripts.pageInfo, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         controller.addUserScript(WKUserScript(source: Scripts.consentUnlock, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // Mots de passe (shared/qafila-forms.js, FORMS.md) : dans un monde isolé, invisible pour la page ; jamais en privé.
+        if !isPrivate, let forms = Self.formsScript {
+            controller.addUserScript(WKUserScript(source: forms + Scripts.formsGlue, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.formsWorld))
+            controller.add(LeakAvoider(self), contentWorld: Self.formsWorld, name: "qafilaForms")
+        }
         config.userContentController = controller
 
         let web = WKWebView(frame: .zero, configuration: config)
@@ -305,6 +312,61 @@ final class TabManager: NSObject, ObservableObject {
         for other in views.keys where other != id { discard(other) }
     }
 
+    // MARK: Mots de passe
+
+    static let formsWorld = WKContentWorld.world(name: "qafila")
+    static let formsScript: String? = Bundle.main.url(forResource: "qafila-forms", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    /// Messages du script des formulaires (données de la page, jamais des instructions) : proposer de remplir quand un
+    /// champ de connexion prend le focus, proposer d'enregistrer quand un formulaire est envoyé.
+    private func handleForms(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let web = message.webView, let id = tabID(for: web), let store,
+              store.tabs.first(where: { $0.id == id })?.isPrivate == false,
+              let raw = message.body as? String, raw.count < 64_000,
+              let data = raw.data(using: .utf8), let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let origin = Passwords.origin(of: web.url) else { return }
+        switch m["t"] as? String {
+        case "observe":
+            guard m["reason"] as? String == "focus", m["focused"] is String,
+                  let forms = m["forms"] as? [[String: Any]], let f = forms.first, (f["origin"] as? String) == origin,
+                  f["isSignup"] as? Bool != true else { return }
+            let logins = Passwords.logins(for: origin)
+            guard !logins.isEmpty, id == store.selectedTabID else { return }
+            if store.passwordOffer?.kind == .save || store.passwordOffer?.kind == .update { return }
+            store.passwordOffer = PasswordOffer(kind: .fill(logins.map(\.username)), tabID: id, origin: origin, form: f["form"] as? String)
+        case "submit":
+            guard let sub = m["sub"] as? [String: Any], (sub["origin"] as? String) == origin, !Passwords.isNever(origin) else { return }
+            let user = String((sub["username"] as? String ?? "").prefix(256))
+            let pass = String(((sub["newPassword"] as? String) ?? (sub["password"] as? String) ?? "").prefix(512))
+            guard !pass.isEmpty else { return }
+            let existing = Passwords.logins(for: origin).first { $0.username == user }
+            let offer = PasswordOffer(kind: existing == nil ? .save : .update, tabID: id, origin: origin, username: user, password: pass)
+            if existing != nil {
+                // Même identifiant : ne demander « Mettre à jour ? » que si le mot de passe a vraiment changé.
+                Passwords.password(origin: origin, username: user, reason: L("Vérifier le mot de passe enregistré")) { [weak store] old in
+                    guard let store, old != pass else { return }
+                    store.passwordOffer = offer
+                }
+            } else {
+                store.passwordOffer = offer
+            }
+        default: break
+        }
+    }
+
+    /// Remplit l'identifiant choisi après Face ID (origine revérifiée au moment du tap).
+    func fill(username: String, offer: PasswordOffer) {
+        let web = webView(for: offer.tabID)
+        guard Passwords.origin(of: web.url) == offer.origin else { return }
+        Passwords.password(origin: offer.origin, username: username, reason: L("Remplir le mot de passe de \(offer.host)")) { [weak web] pw in
+            guard let web, let pw, Passwords.origin(of: web.url) == offer.origin else { return }
+            var cred: [String: Any] = ["origin": offer.origin, "username": username, "password": pw]
+            if let f = offer.form { cred["form"] = f }
+            guard let json = try? JSONSerialization.data(withJSONObject: cred), let js = String(data: json, encoding: .utf8) else { return }
+            web.evaluateJavaScript("window.__qafilaForms && window.__qafilaForms.fill(\(js))", in: nil, in: Self.formsWorld) { _ in }
+        }
+    }
+
     /// Exécute un script dans la page d'un onglet (diagnostic -QafilaJS).
     func evaluate(_ js: String, in id: UUID) { webView(for: id).evaluateJavaScript(js) }
 
@@ -451,6 +513,15 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         finishRefresh(webView)
         showTopIfNew(webView)
+        updatePageColor(webView)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self, weak webView] in if let w = webView { self?.updatePageColor(w) } }
+    }
+
+    /// Couleur de fond de la page (onglet affiché seulement) ; page de démarrage = fond du système.
+    func updatePageColor(_ web: WKWebView) {
+        guard let id = tabID(for: web), id == store?.selectedTabID else { return }
+        let c: UIColor? = store?.tabs.first(where: { $0.id == id })?.url == nil ? nil : web.underPageBackgroundColor
+        if c != pageColor { pageColor = c }
     }
 
     /// Nouvelle page ou page actualisée : WebKit la place à y = 0, c'est-à-dire SOUS la barre d'état (la marge du haut
@@ -474,6 +545,7 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         finishRefresh(webView)
+        updatePageColor(webView)
         guard let id = tabID(for: webView), let store else { return }
         if let tab = store.tabs.first(where: { $0.id == id }) {
             store.recordVisit(tab)
@@ -545,6 +617,7 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "qafilaForms" { handleForms(message); return }
         if let body = message.body as? [String: Any], body["type"] as? String == "start" {
             guard body["token"] as? String == startToken, message.frameInfo.isMainFrame, let web = message.webView else { return }
             arrangeFavorites(body)

@@ -1,5 +1,5 @@
 # Qafila iPhone : diagnostic d'affichage sur un vrai simulateur (recherche Google avec clavier,
-# Relance : 01/12/2026 (3)
+# Relance : 03/12/2026 (nouvelle interface)
 # sites courants, envoi de formulaire). Captures dans l'artefact ios-diagnostic.
 name: Qafila diagnostic iPhone
 
@@ -63,16 +63,14 @@ jobs:
           # Fondu sous la barre d'état (page défilée) et retour en haut après un changement de page
           start -QafilaURL "https://fr.wikipedia.org/wiki/Arles" -QafilaJS "window.scrollTo(0,700)"; sleep 14; snap fondu-wikipedia
           start -QafilaURL "https://www.google.com/search?q=arles" -QafilaJS "location.href='https://fr.wikipedia.org/wiki/Camargue'"; sleep 16; snap haut-apres-changement
-          # 2. Sites courants, messageries, banques
-          for s in "google|https://www.google.com/search?q=meteo+arles" "youtube|https://m.youtube.com" "wikipedia|https://fr.wikipedia.org/wiki/Arles" "lemonde|https://www.lemonde.fr" "lefigaro|https://www.lefigaro.fr" "leboncoin|https://www.leboncoin.fr" "amazon|https://www.amazon.fr" "doctolib|https://www.doctolib.fr" "ameli|https://www.ameli.fr" "impots|https://www.impots.gouv.fr" "caf|https://www.caf.fr" "laposte|https://www.laposte.fr" "sncf|https://www.sncf-connect.com" "booking|https://www.booking.com" "orange|https://www.orange.fr" "netflix|https://www.netflix.com/fr/" "reddit|https://www.reddit.com" "facebook|https://www.facebook.com" "instagram|https://www.instagram.com" "gmaps|https://www.google.com/maps/search/boulangerie+arles" "gmail|https://mail.google.com" "outlook|https://outlook.live.com/mail/" "yahoo|https://login.yahoo.com" "credit-agricole|https://www.credit-agricole.fr" "bnp|https://mabanque.bnpparibas" "sg|https://particuliers.sg.fr" "banque-postale|https://www.labanquepostale.fr" "boursobank|https://www.boursobank.com" "lcl|https://www.lcl.fr" "caisse-epargne|https://www.caisse-epargne.fr" "paypal|https://www.paypal.com/fr/signin"; do
-            start -QafilaURL "${s#*|}"; sleep 13; snap "site-${s%%|*}"
+          # 2. Mots de passe : connexion envoyée → « Enregistrer le mot de passe ? »
+          start -QafilaURL "https://the-internet.herokuapp.com/login" \
+            -QafilaJS "document.querySelector('#username').value='tomsmith';document.querySelector('#password').value='SuperSecretPassword!';document.querySelector('button[type=submit]').click()"
+          sleep 6; snap mdp-1-formulaire; sleep 8; snap mdp-2-enregistrer
+          # Quelques sites
+          for s in "lemonde|https://www.lemonde.fr" "youtube|https://m.youtube.com" "amazon|https://www.amazon.fr"; do
+            start -QafilaURL "${s#*|}"; sleep 16; snap "site-${s%%|*}"
           done
-          # Vidéo YouTube (lecture lancée, capture 8 s plus tard)
-          start -QafilaURL "https://m.youtube.com/watch?v=jNQXAC9IVRw" -QafilaJS "var v=document.querySelector('video'); if(v){v.muted=true; v.play();}"
-          sleep 12; snap video-1; sleep 8; snap video-2
-          # Connexion Google avec une adresse fictive : doit répondre « compte introuvable »
-          start -QafilaURL "https://accounts.google.com/signin" -QafilaJS "var i=document.querySelector('input[type=email]'); if(i){i.focus(); document.execCommand('insertText', false, 'qafila.test.inexistant.4271@gmail.com'); var b=document.querySelector('#identifierNext button, #identifierNext'); if(b) b.click();}"
-          sleep 8; snap login-google-1; sleep 8; snap login-google-2
           # 3. Questionnaires : formulaire envoyé (POST) puis page de réponse
           start -QafilaURL "https://httpbin.org/forms/post" \
             -QafilaJS "document.querySelector('input[name=custname]').value='Felix';document.querySelector('input[name=size][value=medium]').checked=true;document.querySelector('form').submit()"

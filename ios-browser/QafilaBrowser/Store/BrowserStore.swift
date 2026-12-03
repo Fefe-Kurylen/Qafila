@@ -18,6 +18,9 @@ final class BrowserStore: ObservableObject {
     // UI
     @Published var showTabs = false
     @Published var showMenu = false
+    @Published var showPasswords = false
+    /// « Enregistrer le mot de passe ? » / « Remplir avec Qafila » au-dessus de la barre.
+    @Published var passwordOffer: PasswordOffer?
     @Published var showSettings = false
     @Published var showBookmarks = false
     @Published var showHistory = false

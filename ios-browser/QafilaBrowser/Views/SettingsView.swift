@@ -72,7 +72,17 @@ struct SettingsView: View {
                         }
                     }
                 } header: { Text("Avancé") }
-                Section { ForEach([SettingsRoute.search, .privacy, .reading, .energy]) { link($0) } }
+                Section {
+                    NavigationLink { PasswordsView().environmentObject(store) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "key").font(.system(size: 17, weight: store.settings.buttonWeight.fontWeight)).frame(width: 28)
+                            Text(L("Mots de passe"))
+                            Spacer()
+                            Text("\(Passwords.all().count)").font(.system(size: 15)).foregroundStyle(.secondary)
+                        }
+                    }
+                    ForEach([SettingsRoute.search, .privacy, .reading, .energy]) { link($0) }
+                }
                 Section { link(.about) }
             }
             .navigationTitle("Réglages")
