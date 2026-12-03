@@ -1,5 +1,5 @@
 # Qafila iPhone : diagnostic d'affichage sur un vrai simulateur (recherche Google avec clavier,
-# Relance : 03/12/2026 (nouvelle interface)
+# Relance : 03/12/2026 (nouvelle interface, 3)
 # sites courants, envoi de formulaire). Captures dans l'artefact ios-diagnostic.
 name: Qafila diagnostic iPhone
 
