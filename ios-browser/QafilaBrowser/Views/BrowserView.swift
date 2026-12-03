@@ -72,6 +72,10 @@ struct BrowserView: View {
             if let id { store.tabManager.updatePageColor(store.tabManager.webView(for: id)) }
         }
         .onChange(of: store.showMenu) { _, v in if v { store.showMenu = false } }   // l'ancien menu en carte n'existe plus
+        // Fin de la saisie d'adresse : le clavier se ferme toujours (même si la recherche a été lancée autrement).
+        .onChange(of: store.isEditingAddress) { _, v in
+            if !v { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
         .onAppear { store.isDarkScheme = scheme == .dark }
         .onChange(of: scheme) { _, v in store.isDarkScheme = v == .dark }
         .onChange(of: scenePhase) { _, p in if p == .active { store.closeExpiredTabs(); store.syncAppIcon() } }

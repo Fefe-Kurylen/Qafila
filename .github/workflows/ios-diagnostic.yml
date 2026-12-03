@@ -1,5 +1,5 @@
 # Qafila iPhone : diagnostic d'affichage sur un vrai simulateur (recherche Google avec clavier,
-# Relance : 03/12/2026 (nouvelle interface, 3)
+# Relance : 03/12/2026 (journal)
 # sites courants, envoi de formulaire). Captures dans l'artefact ios-diagnostic.
 name: Qafila diagnostic iPhone
 
@@ -54,14 +54,19 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/QafilaBrowser.app
           start() { xcrun simctl terminate "$UDID" "$B" 2>/dev/null || true; xcrun simctl launch "$UDID" "$B" -AppleLanguages "(fr)" -AppleLocale fr_FR "$@"; }
           snap() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" >/dev/null; }
+          LOGF() { C=$(xcrun simctl get_app_container "$UDID" "$B" data); echo "===== $1"; cat "$C/Documents/qafila-debug.log" 2>/dev/null | tail -40; rm -f "$C/Documents/qafila-debug.log"; }
+          # 0. Page de démarrage seule
+          start -QafilaDebugLog -QafilaURL ""; sleep 8; snap demarrage; LOGF demarrage
           # 1. Recherche Google depuis la page de démarrage (saisie d'adresse + clavier, puis résultats)
-          start -QafilaSearch "boulangerie arles"
+          start -QafilaDebugLog -QafilaSearch "boulangerie arles"
           sleep 5; snap search-1-saisie
           sleep 4; snap search-2-envoi
           sleep 4; snap search-3-resultats
-          sleep 8; snap search-4-resultats-20s
+          sleep 8; snap search-4-resultats-20s; LOGF recherche
+          start -QafilaDebugLog -QafilaNoForms -QafilaSearch "boulangerie arles"; sleep 20; snap search-sans-formulaires; LOGF recherche-sans-formulaires
           # Fondu sous la barre d'état (page défilée) et retour en haut après un changement de page
-          start -QafilaURL "https://fr.wikipedia.org/wiki/Arles" -QafilaJS "window.scrollTo(0,700)"; sleep 14; snap fondu-wikipedia
+          start -QafilaDebugLog -QafilaURL "https://fr.wikipedia.org/wiki/Arles" -QafilaJS "window.scrollTo(0,700)"; sleep 14; snap fondu-wikipedia; LOGF fondu
+          start -QafilaDebugLog -QafilaNoForms -QafilaURL "https://fr.wikipedia.org/wiki/Arles" -QafilaJS "window.scrollTo(0,700)"; sleep 14; snap fondu-sans-formulaires; LOGF fondu-sans-formulaires
           start -QafilaURL "https://www.google.com/search?q=arles" -QafilaJS "location.href='https://fr.wikipedia.org/wiki/Camargue'"; sleep 16; snap haut-apres-changement
           # 2. Mots de passe : connexion envoyée → « Enregistrer le mot de passe ? »
           start -QafilaURL "https://the-internet.herokuapp.com/login" \

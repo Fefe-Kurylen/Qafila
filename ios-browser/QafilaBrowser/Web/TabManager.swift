@@ -140,7 +140,7 @@ final class TabManager: NSObject, ObservableObject {
         controller.addUserScript(WKUserScript(source: Scripts.pageInfo, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         controller.addUserScript(WKUserScript(source: Scripts.consentUnlock, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         // Mots de passe (shared/qafila-forms.js, FORMS.md) : dans un monde isolé, invisible pour la page ; jamais en privé.
-        if !isPrivate, let forms = Self.formsScript {
+        if !isPrivate, !ProcessInfo.processInfo.arguments.contains("-QafilaNoForms"), let forms = Self.formsScript {
             controller.addUserScript(WKUserScript(source: forms + Scripts.formsGlue, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.formsWorld))
             controller.add(LeakAvoider(self), contentWorld: Self.formsWorld, name: "qafilaForms")
         }
@@ -511,6 +511,7 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
 
     /// La nouvelle page commence à s'afficher : la roue de « tirer pour recharger » se range dès maintenant.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        Self.dlog("didCommit \(webView.url?.absoluteString.prefix(80) ?? "")")
         finishRefresh(webView)
         showTopIfNew(webView)
         updatePageColor(webView)
@@ -544,6 +545,7 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Self.dlog("didFinish \(webView.url?.absoluteString.prefix(80) ?? "")")
         finishRefresh(webView)
         updatePageColor(webView)
         guard let id = tabID(for: webView), let store else { return }
@@ -554,15 +556,37 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler
     }
 
     /// Processus web tué par le système : la page visible est rechargée, une page d'arrière-plan est libérée (rechargée à l'ouverture).
+    // MARK: Journal de diagnostic (-QafilaDebugLog, simulateur de la CI seulement)
+
+    static let debugLog = ProcessInfo.processInfo.arguments.contains("-QafilaDebugLog")
+    static func dlog(_ s: String) {
+        guard debugLog, let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let line = "\(String(format: "%.2f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) \(s)\n"
+        let url = dir.appendingPathComponent("qafila-debug.log")
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+        else { try? Data(line.utf8).write(to: url) }
+    }
+    func startDebugTimer() {
+        guard Self.debugLog else { return }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let id = self.store?.selectedTabID else { return }
+                let w = self.webView(for: id)
+                Self.dlog("etat url=\(w.url?.absoluteString.prefix(60) ?? "nil") loading=\(w.isLoading) prog=\(w.estimatedProgress) frame=\(w.frame) win=\(w.window != nil) super=\(w.superview.map { "\($0.bounds)" } ?? "nil") hidden=\(w.isHidden) alpha=\(w.alpha) offset=\(w.scrollView.contentOffset.y) inset=\(w.scrollView.contentInset.top),\(w.scrollView.contentInset.bottom) contentH=\(w.scrollView.contentSize.height)")
+            }
+        }
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Self.dlog("PROCESSUS TERMINÉ")
         guard let id = tabID(for: webView) else { return }
         readerActive.remove(id)
         guard store?.selectedTabID == id else { discard(id); return }
         if webView.url?.scheme?.hasPrefix("http") == true { webView.reload() } else { load(store?.tabs.first { $0.id == id }?.url, in: id) }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { showError(webView, error) }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { showError(webView, error) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { Self.dlog("didFail \(error)"); showError(webView, error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { Self.dlog("didFailProvisional \(error)"); showError(webView, error) }
     private func showError(_ web: WKWebView, _ error: Error) {
         finishRefresh(web)
         let e = error as NSError
