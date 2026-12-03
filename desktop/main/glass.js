@@ -18,10 +18,12 @@ class Glass {
     this.last = 0;
     this.pending = null;
     this.busy = false;
-    this.active = true;
+    // 03/12/2026 : désactivé. Capturer la page toutes les 100 ms pendant le défilement (puis l'envoyer en image au
+    // chrome) faisait saccader le défilement et les animations : la barre garde sa couleur translucide simple.
+    this.active = false;
   }
 
-  setActive(on) { this.active = !!on; if (on) this.refresh(60); else this.clear(); }
+  setActive() { this.active = false; this.clear(); }
 
   /** Défilement : une capture toutes les 100 ms au plus, puis une dernière à l'arrêt. */
   onScroll(final) {

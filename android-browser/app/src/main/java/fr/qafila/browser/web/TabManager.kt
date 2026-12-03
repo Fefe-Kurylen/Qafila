@@ -67,6 +67,10 @@ class TabManager(private val context: Context, private val store: BrowserStore, 
             if (Build.VERSION.SDK_INT >= 33) isAlgorithmicDarkeningAllowed = false
         }
         if (tab.isPrivate) CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
+        // Mots de passe : le remplissage automatique d'Android (Google / gestionnaire choisi) propose d'enregistrer
+        // et de remplir les identifiants des pages ; jamais en navigation privée.
+        if (Build.VERSION.SDK_INT >= 26) web.importantForAutofill =
+            if (tab.isPrivate) android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS else android.view.View.IMPORTANT_FOR_AUTOFILL_YES
         val client = Client(id).also { it.pageHost = store.hostOf(tab.url) }
         web.addJavascriptInterface(Bridge(id, web), "Qafila")
         web.webViewClient = client
