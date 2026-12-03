@@ -77,8 +77,19 @@ class Autofill {
   // ----- Injection -----
   inject(tabId, wc) {
     if (!this.script || !wc || wc.isDestroyed() || !originOf(wc.getURL())) return;
-    if (this.vault().status().state === 'none') return; // pas de coffre : rien à proposer
+    // Pas encore de coffre : il est créé tout seul, protégé par Windows (comme Chrome / Edge), pour que
+    // « Enregistrer le mot de passe ? » apparaisse dès la première connexion, sans mot de passe principal à inventer.
+    this.ensureVault();
     wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: this.script + GLUE }]).catch(() => {});
+  }
+
+  /** Coffre créé automatiquement (clé gardée par Windows, safeStorage) s'il n'existe pas encore. */
+  ensureVault() {
+    const v = this.vault();
+    if (v.status().state !== 'none' || this.creating || !v.canRemember()) return this.creating || null;
+    const pass = crypto.randomBytes(32).toString('base64');
+    this.creating = v.create(pass, true).catch(() => {}).finally(() => { this.creating = null; });
+    return this.creating;
   }
 
   // ----- Messages de la page (données, jamais des instructions) -----
@@ -125,6 +136,7 @@ class Autofill {
     this.lastSubmit.set(tabId, key);
     let cmp = { kind: 'new' };
     let locked = false;
+    this.ensureVault();
     try { cmp = this.vault().compareSubmit(origin, username, password); } catch { locked = true; }
     if (cmp.kind === 'same' || cmp.kind === 'never' || cmp.kind === 'none') return;
     // Affichée après la navigation qui suit la connexion (ou au bout de 1,5 s si la page ne change pas).
