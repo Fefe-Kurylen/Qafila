@@ -45,7 +45,7 @@ jobs:
           set -o pipefail
           xcodebuild -project QafilaBrowser.xcodeproj -scheme QafilaBrowser \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -3
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | tail -3 || { grep -E "error:" build.log | sort -u | head -40; exit 1; }
       - name: Captures
         run: |
           UDID=${{ steps.sim.outputs.udid }}

@@ -221,7 +221,7 @@ struct BrowserView: View {
     }
 
     @ViewBuilder private func menuItem(_ a: ToolbarAction) -> some View {
-        Button(role: a == .closeTab || a == .closeAllTabs ? .destructive : nil) {
+        Button(role: (a == .closeTab || a == .closeAllTabs) ? ButtonRole.destructive : nil) {
             // Laisser le menu se refermer avant d'ouvrir une feuille ou une saisie (évite les animations qui se chevauchent).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { store.perform(a) }
         } label: {
